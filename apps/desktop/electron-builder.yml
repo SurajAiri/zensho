@@ -1,0 +1,81 @@
+# appId: com.electron.app
+# productName: desktop
+# directories:
+#   buildResources: build
+# files:
+#   - '!**/.vscode/*'
+#   - '!src/*'
+#   - '!electron.vite.config.{js,ts,mjs,cjs}'
+#   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+#   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+#   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+# asarUnpack:
+#   - resources/**
+# win:
+#   executableName: desktop
+# nsis:
+#   artifactName: ${name}-${version}-setup.${ext}
+#   shortcutName: ${productName}
+#   uninstallDisplayName: ${productName}
+#   createDesktopShortcut: always
+# mac:
+#   entitlementsInherit: build/entitlements.mac.plist
+#   extendInfo:
+#     - NSCameraUsageDescription: Application requests access to the device's camera.
+#     - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
+#     - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
+#     - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+#   notarize: false
+# dmg:
+#   artifactName: ${name}-${version}.${ext}
+# linux:
+#   target:
+#     - AppImage
+#     - snap
+#     - deb
+#   maintainer: electronjs.org
+#   category: Utility
+# appImage:
+#   artifactName: ${name}-${version}.${ext}
+# npmRebuild: false
+# publish:
+#   provider: generic
+#   url: https://example.com/auto-updates
+
+appId: com.demo.editor
+productName: Zensho
+
+npmRebuild: false
+nodeGypRebuild: false
+
+directories:
+  buildResources: build # icons etc.
+  output: release # final installers land here
+
+# electron-vite compiles everything into out/
+files:
+  - out/**/*
+  - '!out/**/*.map' # strip source maps from production
+
+# Bundle the PyInstaller output next to the app
+extraResources:
+  - from: ../backend/dist
+    to: backend/bin
+    filter:
+      - '**/*'
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64 # include Apple Silicon
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  hardenedRuntime: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64

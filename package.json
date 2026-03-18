@@ -1,0 +1,18 @@
+  {
+    "name": "zensho",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "pnpm --filter @demo/desktop dev",
+    "desktop": "pnpm --filter @demo/desktop dev",
+    "build:desktop": "pnpm --filter @demo/desktop build",
+    "build:desktop:mac": "pnpm --filter @demo/desktop build:mac",
+    "build:desktop:win": "pnpm --filter @demo/desktop build:win"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  }
+}

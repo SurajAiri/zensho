@@ -1,7 +1,12 @@
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="Mono Desktop Demo")
+from app.routers import exports, projects, videos
+
+load_dotenv()
+
+app = FastAPI(title="Zensho — AI Video Editor Backend")
 
 app.add_middleware(
     CORSMiddleware,
@@ -10,6 +15,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Register routers
+app.include_router(projects.router)
+app.include_router(videos.router)
+app.include_router(exports.router)
 
 
 @app.get("/")

@@ -147,13 +147,24 @@ function resolvePythonCommand(): { command: string; prefixArgs: string[] } {
     return { command: process.env.PYTHON_PATH, prefixArgs: [] }
   }
 
-  const localPython =
+  // Check the backend-local venv first (apps/backend/.venv),
+  // then fall back to a workspace-root venv.
+  const backendDir = getDevBackendDir()
+  const candidates =
     process.platform === 'win32'
-      ? path.join(workspaceDir, '.venv', 'Scripts', 'python.exe')
-      : path.join(workspaceDir, '.venv', 'bin', 'python')
+      ? [
+          path.join(backendDir, '.venv', 'Scripts', 'python.exe'),
+          path.join(workspaceDir, '.venv', 'Scripts', 'python.exe')
+        ]
+      : [
+          path.join(backendDir, '.venv', 'bin', 'python'),
+          path.join(workspaceDir, '.venv', 'bin', 'python')
+        ]
 
-  if (fs.existsSync(localPython)) {
-    return { command: localPython, prefixArgs: [] }
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return { command: candidate, prefixArgs: [] }
+    }
   }
 
   return process.platform === 'win32'

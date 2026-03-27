@@ -14,6 +14,35 @@ const workspaceDir = path.resolve(__dirname, '..', '..', '..', '..')
 
 let backendProcess: ChildProcess | undefined
 
+// ---------------------------------------------------------------------------
+// Splash screen
+// ---------------------------------------------------------------------------
+
+function createSplash(): BrowserWindow {
+  const splash = new BrowserWindow({
+    width: 400,
+    height: 300,
+    frame: false,
+    transparent: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    backgroundColor: '#1b1b1f',
+    show: true, // show immediately – the HTML is tiny
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  })
+
+  splash.loadFile(join(__dirname, 'splash.html'))
+  return splash
+}
+
+// ---------------------------------------------------------------------------
+// Backend helpers
+// ---------------------------------------------------------------------------
+
 function isBackendReachable(port: number, timeoutMs = 1200): Promise<boolean> {
   return new Promise((resolve) => {
     const request = http.get(
@@ -82,10 +111,6 @@ function allocateEphemeralPort(): Promise<number> {
 
 async function resolveBackendPort(): Promise<number> {
   if (Number.isFinite(preferredBackendPort) && preferredBackendPort > 0) {
-    if (await isBackendReachable(preferredBackendPort)) {
-      return preferredBackendPort
-    }
-
     if (await isPortAvailable(preferredBackendPort)) {
       return preferredBackendPort
     }
@@ -136,22 +161,18 @@ function resolvePythonCommand(): { command: string; prefixArgs: string[] } {
     : { command: 'python3', prefixArgs: [] }
 }
 
-async function startBackend(): Promise<string> {
-  const selectedPort = await resolveBackendPort()
-  const backendUrl = `http://${backendHost}:${selectedPort}`
-
-  if (backendProcess) return backendUrl
-
-  if (await isBackendReachable(selectedPort)) {
-    console.log(`[backend] Reusing existing backend at ${backendUrl}`)
-    return backendUrl
-  }
+/**
+ * Spawn the backend process on the given port.
+ * Fire-and-forget — never blocks window creation.
+ */
+function spawnBackend(port: number): void {
+  if (backendProcess) return
 
   const sharedEnv: NodeJS.ProcessEnv = {
     ...process.env,
     PYTHONUNBUFFERED: '1',
     BACKEND_HOST: backendHost,
-    BACKEND_PORT: String(selectedPort)
+    BACKEND_PORT: String(port)
   }
 
   if (app.isPackaged) {
@@ -159,7 +180,7 @@ async function startBackend(): Promise<string> {
 
     if (!fs.existsSync(binary)) {
       console.error(`[backend] Binary not found: ${binary}`)
-      return backendUrl
+      return
     }
 
     backendProcess = spawn(binary, [], {
@@ -172,11 +193,10 @@ async function startBackend(): Promise<string> {
 
     if (!fs.existsSync(backendDir)) {
       console.error(`[backend] Directory not found: ${backendDir}`)
-      return backendUrl
+      return
     }
 
     const python = resolvePythonCommand()
-    // Use packaged_main.py to avoid uvicorn --reload process trees in Electron.
     backendProcess = spawn(python.command, [...python.prefixArgs, 'packaged_main.py'], {
       cwd: backendDir,
       env: sharedEnv,
@@ -201,11 +221,11 @@ async function startBackend(): Promise<string> {
     backendProcess = undefined
   })
 
-  if (!(await waitForBackendReady(selectedPort))) {
-    console.error(`[backend] Startup timed out at ${backendUrl}`)
-  }
-
-  return backendUrl
+  void waitForBackendReady(port).then((ready) => {
+    if (!ready) {
+      console.error(`[backend] Startup timed out at http://${backendHost}:${port}`)
+    }
+  })
 }
 
 function stopBackend(): void {
@@ -222,23 +242,35 @@ function stopBackend(): void {
   backendProcess = undefined
 }
 
-function createWindow(backendUrl: string): void {
+// ---------------------------------------------------------------------------
+// Main window
+// ---------------------------------------------------------------------------
+
+function createWindow(backendUrl: string, splash: BrowserWindow): void {
   const win = new BrowserWindow({
+    show: false,
     width: 980,
     height: 700,
     minWidth: 760,
     minHeight: 520,
-    backgroundColor: '#f3efe6',
+    backgroundColor: '#1b1b1f',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       additionalArguments: [`--zensho-backend-url=${backendUrl}`],
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false // required for preload to use Node APIs
+      sandbox: false
     }
   })
 
-  // electron-vite sets ELECTRON_RENDERER_URL in dev
+  // Once the main window is ready, swap it in and close the splash.
+  win.on('ready-to-show', () => {
+    if (!splash.isDestroyed()) {
+      splash.close()
+    }
+    win.show()
+  })
+
   if (process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -246,13 +278,28 @@ function createWindow(backendUrl: string): void {
   }
 }
 
+// ---------------------------------------------------------------------------
+// App lifecycle
+// ---------------------------------------------------------------------------
+
+let currentBackendUrl = ''
+
 app.whenReady().then(async () => {
-  const backendUrl = await startBackend()
-  createWindow(backendUrl)
+  // 1. Show splash screen immediately — no awaits before this.
+  const splash = createSplash()
+
+  // 2. Resolve port (fast) then create the main window.
+  const port = await resolveBackendPort()
+  currentBackendUrl = `http://${backendHost}:${port}`
+
+  createWindow(currentBackendUrl, splash)
+
+  // 3. Start backend in the background.
+  spawnBackend(port)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow(backendUrl)
+      createWindow(currentBackendUrl, createSplash())
     }
   })
 })

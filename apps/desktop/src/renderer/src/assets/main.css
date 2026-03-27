@@ -118,10 +118,94 @@ code {
   background-color: var(--ev-button-alt-bg);
 }
 
+.action button {
+  cursor: pointer;
+  border: 1px solid transparent;
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 20px;
+  padding: 0 20px;
+  line-height: 38px;
+  font-size: 14px;
+  border-color: var(--ev-button-alt-border);
+  color: var(--ev-button-alt-text);
+  background-color: var(--ev-button-alt-bg);
+}
+
 .action a:hover {
   border-color: var(--ev-button-alt-hover-border);
   color: var(--ev-button-alt-hover-text);
   background-color: var(--ev-button-alt-hover-bg);
+}
+
+.action button:hover:not(:disabled) {
+  border-color: var(--ev-button-alt-hover-border);
+  color: var(--ev-button-alt-hover-text);
+  background-color: var(--ev-button-alt-hover-bg);
+}
+
+.action button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.backend-status {
+  margin-top: 16px;
+  width: min(92vw, 680px);
+  border: 1px solid var(--ev-c-gray-2);
+  border-radius: 12px;
+  background-color: rgba(32, 33, 39, 0.9);
+  padding: 12px;
+}
+
+.backend-summary {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.backend-summary.ok {
+  color: #55d187;
+}
+
+.backend-summary.fail {
+  color: #f97b7b;
+}
+
+.backend-status ul {
+  display: grid;
+  gap: 8px;
+}
+
+.backend-status li {
+  border: 1px solid var(--ev-c-gray-3);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.backend-status li.ok {
+  border-color: rgba(85, 209, 135, 0.45);
+}
+
+.backend-status li.fail {
+  border-color: rgba(249, 123, 123, 0.45);
+}
+
+.backend-status li span {
+  margin-left: 8px;
+  color: var(--ev-c-text-2);
+}
+
+.backend-status pre {
+  margin-top: 8px;
+  max-height: 170px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ev-c-text-2);
 }
 
 .versions {

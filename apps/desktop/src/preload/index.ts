@@ -1,4 +1,5 @@
 import { contextBridge } from 'electron'
+import { electronAPI } from '@electron-toolkit/preload'
 
 // Extend the Window interface so the renderer gets full type safety
 export interface DesktopApi {
@@ -12,7 +13,20 @@ declare global {
   }
 }
 
+function resolveBackendUrl(): string {
+  const cliArg = process.argv.find((value) => value.startsWith('--zensho-backend-url='))
+  const fromCli = cliArg?.split('=')[1]
+
+  if (fromCli) {
+    return fromCli
+  }
+
+  return 'http://127.0.0.1:18765'
+}
+
 contextBridge.exposeInMainWorld('desktopApi', {
   platform: process.platform,
-  backendUrl: 'http://127.0.0.1:8000'
+  backendUrl: resolveBackendUrl()
 } satisfies DesktopApi)
+
+contextBridge.exposeInMainWorld('electron', electronAPI)

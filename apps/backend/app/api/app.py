@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI Video Editor",
+    title="Zensho",
     description="API for AI-powered video editing — rough cut, human review, and export.",
     version="0.3.0",
     lifespan=lifespan,

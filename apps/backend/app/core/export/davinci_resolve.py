@@ -79,7 +79,7 @@ class DaVinciResolveExporter(BaseExporter):
         # ------------------------------------------------------------------ #
         # 3. Build OTIO timeline                                              #
         # ------------------------------------------------------------------ #
-        timeline = otio.schema.Timeline(name=f"AI Video Editor — {project.name}")
+        timeline = otio.schema.Timeline(name=f"Zensho — {project.name}")
         timeline.global_start_time = otio.opentime.RationalTime(0, timeline_fps_float)
 
         video_track = otio.schema.Track(name="Video", kind=otio.schema.TrackKind.Video)

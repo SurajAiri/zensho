@@ -1,5 +1,5 @@
 """
-AI Video Editor CLI
+Zensho CLI
 ===================
 
 Usage::
@@ -160,9 +160,7 @@ def _handle_config(args) -> None:
 def main():
     parser = argparse.ArgumentParser(
         prog="ai-video-editor",
-        description=(
-            "AI Video Editor CLI — process and export video projects from a directory"
-        ),
+        description=("Zensho CLI — process and export video projects from a directory"),
         epilog=(
             "Tip: run 'ai-video-editor config show' to see configured API keys "
             "and providers, or 'ai-video-editor config set <KEY>' to add a key."

@@ -3,7 +3,7 @@ import re
 from loguru import logger
 from pydantic import BaseModel
 
-from app.core.rough_cut_ai.base import BaseFinalCutEditor
+from app.core.rough_cut.base import BaseFinalCutEditor
 from app.models.rough_cut import CutStatus, RoughCutModel, RoughCutSegment
 from app.models.transcribe import TranscriptModel
 from app.models.video import VideoType
@@ -17,9 +17,10 @@ class ScriptRoughCutEditor(BaseFinalCutEditor):
         self,
         transcript: TranscriptModel,
         video_type: VideoType = VideoType.FACECAM,
+        model: str | None = None,
     ) -> RoughCutModel:
         prompt = self.get_prompt(transcript, video_type)
-        response = await acall_llm(prompt)
+        response = await acall_llm(prompt, model=model)
         # Pass transcript to decode so we can map the refined text back to timestamps
         logger.debug(f"LLM refined script: \n{response}\n--- End of LLM response ---")
         return self._decode(response, transcript)

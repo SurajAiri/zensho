@@ -5,3 +5,9 @@ out
 .DS_Store
 .venv
 release
+artifacts/
+*.mp4
+*.avi
+*.mkv
+*.wav
+*.mp3

@@ -17,6 +17,7 @@ class VideoStatus(Enum):
     TRANSCRIBING = "transcribing"
     ROUGH_CUTTING = "rough_cutting"
     COMPLETED = "completed"
+    FAILED = "failed"
 
 
 class VideoType(Enum):
@@ -66,6 +67,7 @@ class VideoAssetModel(BaseModel):
     type: VideoType = VideoType.FACECAM
 
     status: VideoStatus = VideoStatus.QUEUED
+    error_message: str | None = None  # populated when status == FAILED
     transcript: TranscriptModel | None = None
     rough_cut_ai: RoughCutModel | None = None
     rough_cut_human: RoughCutModel | None = (

@@ -86,7 +86,7 @@ async def remove_video(project_id: str, video_id: str):
 # --------------------------------------------------------------------------- #
 
 
-async def _process_video_task(project_id: str, video_id: str):
+async def _process_video_task(project_id: str, video_id: str, model: str | None = None):
     project = store.get(project_id)
     if not project:
         return
@@ -94,10 +94,13 @@ async def _process_video_task(project_id: str, video_id: str):
     if not video:
         return
     try:
-        await video_rough_cut_pipeline(video, project_id)
-        await store.save(project)
+        await video_rough_cut_pipeline(video, project_id, model=model)
     except Exception as e:
+        # video.status and video.error_message already set by pipeline
         logger.error(f"Processing failed for video {video_id}: {e}")
+    finally:
+        # Always save — both success and failure states need to be persisted
+        await store.save(project)
 
 
 @router.post("/{video_id}/process", status_code=202)
@@ -106,11 +109,12 @@ async def process_video(
     video_id: str,
     bg: BackgroundTasks,
     video_type: VideoType | None = None,
+    model: str | None = None,
 ):
     _, video = _get_video_or_404(project_id, video_id)
     if video_type is not None:
         video.type = video_type
-    bg.add_task(_process_video_task, project_id, video_id)
+    bg.add_task(_process_video_task, project_id, video_id, model)
     return {
         "message": "Processing started",
         "video_id": video_id,

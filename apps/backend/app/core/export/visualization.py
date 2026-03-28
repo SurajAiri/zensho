@@ -10,7 +10,7 @@ the rough cut decisions across all videos:
 
 Usage::
 
-    from app.core.export.visualization import export_project_visualization
+    from ai_video_editor.core.export.visualization import export_project_visualization
 
     html_path = export_project_visualization(videos, out_dir, "My Project")
 """
@@ -35,9 +35,15 @@ def export_project_visualization(
     """
     # Build per-video sections
     video_sections: list[str] = []
-    totals = {"valid": 0, "invalid": 0, "silence": 0,
-              "valid_dur": 0.0, "invalid_dur": 0.0, "silence_dur": 0.0,
-              "total_dur": 0.0}
+    totals = {
+        "valid": 0,
+        "invalid": 0,
+        "silence": 0,
+        "valid_dur": 0.0,
+        "invalid_dur": 0.0,
+        "silence_dur": 0.0,
+        "total_dur": 0.0,
+    }
 
     for va in videos:
         cut: RoughCutModel | None = va.rough_cut_human or va.rough_cut_ai
@@ -56,7 +62,11 @@ def export_project_visualization(
     if not video_sections:
         raise ValueError("No videos with rough cuts to visualize.")
 
-    kept_pct = (totals["valid_dur"] / totals["total_dur"] * 100) if totals["total_dur"] > 0 else 0
+    kept_pct = (
+        (totals["valid_dur"] / totals["total_dur"] * 100)
+        if totals["total_dur"] > 0
+        else 0
+    )
 
     html = _HTML_TEMPLATE.format(
         project_name=escape(project_name),
@@ -86,9 +96,8 @@ def export_project_visualization(
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _build_video_section(
-    va: VideoAssetModel, cut: RoughCutModel
-) -> tuple[str, dict]:
+
+def _build_video_section(va: VideoAssetModel, cut: RoughCutModel) -> tuple[str, dict]:
     """Build the HTML block for one video and return (html, stats_dict)."""
     segments = sorted(cut.segments, key=lambda s: s.start)
 
@@ -96,9 +105,15 @@ def _build_video_section(
         "valid": sum(1 for s in segments if s.status == CutStatus.VALID),
         "invalid": sum(1 for s in segments if s.status == CutStatus.INVALID),
         "silence": sum(1 for s in segments if s.status == CutStatus.SILENCE),
-        "valid_dur": sum(s.end - s.start for s in segments if s.status == CutStatus.VALID),
-        "invalid_dur": sum(s.end - s.start for s in segments if s.status == CutStatus.INVALID),
-        "silence_dur": sum(s.end - s.start for s in segments if s.status == CutStatus.SILENCE),
+        "valid_dur": sum(
+            s.end - s.start for s in segments if s.status == CutStatus.VALID
+        ),
+        "invalid_dur": sum(
+            s.end - s.start for s in segments if s.status == CutStatus.INVALID
+        ),
+        "silence_dur": sum(
+            s.end - s.start for s in segments if s.status == CutStatus.SILENCE
+        ),
         "total_dur": cut.duration,
     }
 
@@ -130,7 +145,9 @@ def _build_video_section(
             f'<div class="seg {css}" style="width:{w:.2f}%" title="{tip}"></div>'
         )
 
-    kept_pct = (stats["valid_dur"] / stats["total_dur"] * 100) if stats["total_dur"] > 0 else 0
+    kept_pct = (
+        (stats["valid_dur"] / stats["total_dur"] * 100) if stats["total_dur"] > 0 else 0
+    )
 
     section = f"""
     <div class="video-section">

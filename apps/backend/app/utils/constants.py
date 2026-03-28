@@ -1,17 +1,23 @@
 from pathlib import Path
 
-APP_NAME = "ai-video-editor"
-APP_VERSION = "0.2.1"
+IS_DEV = True  # whether we're in development mode (enables extra logging, etc.)
 
-# CLI working directory — all CLI state lives here
-CLI_WORKING_DIR = Path.home() / ".ai-video-editor"
-CLI_CACHE_DIR = CLI_WORKING_DIR / "cache"
-CLI_ENV_FILE = CLI_WORKING_DIR / ".env"
+APP_NAME = "Zensho"
+APP_VERSION = "0.3.0"
 
-REQUIRED_API_KEYS = ["DEEPGRAM_API_KEY", "GROQ_API_KEY"]
+# Unified working directory — all app state lives here (both CLI and API)
+WORKING_DIR = Path("artifacts/workspace") if IS_DEV else Path.home() / ".zensho"
+CACHE_DIR_PATH = WORKING_DIR / "cache"
+ENV_FILE_PATH = WORKING_DIR / ".env"
+CONFIG_FILE_PATH = WORKING_DIR / "config.json"
+OUTPUT_DIR = str(WORKING_DIR / "output")  # used by API store, pipeline, exporters
+
+# Backward-compatible aliases for CLI code
+CLI_WORKING_DIR = WORKING_DIR
+CLI_CACHE_DIR = CACHE_DIR_PATH
+CLI_ENV_FILE = ENV_FILE_PATH
 
 ROUGH_CUT_SILENCE_THRESHOLD = 0.3  # seconds
-OUTPUT_DIR = "artifacts/output"
 
 # Pre-processing / export
 WORD_BOUNDARY_TOLERANCE = 0.5  # seconds — max distance to snap a cut to a word boundary

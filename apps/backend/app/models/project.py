@@ -32,6 +32,7 @@ class ProjectStatus(Enum):
     PROCESSING_VIDEOS = "processing_videos"
     IN_PROGRESS = "in_progress"  # project level progress, like export in progress, etc.
     COMPLETED = "completed"
+    FAILED = "failed"
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +49,7 @@ class ProjectModel(BaseModel):
         str, VideoAssetModel
     ] = {}  # Mapping of video asset ID to VideoAssetModel
     status: ProjectStatus = ProjectStatus.CREATED
+    error_message: str | None = None  # populated when status == FAILED
     exports: dict[str, ExportInfo] = {}  # keyed by ExportType.value
 
     @classmethod

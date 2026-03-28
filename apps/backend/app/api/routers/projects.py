@@ -97,6 +97,7 @@ async def get_project_status(project_id: str) -> ProjectStatusResponse:
             video_id=va.id,
             name=va.name,
             status=va.status.value,
+            error_message=va.error_message,
         )
         for va in project.get_videos_in_order
     ]
@@ -129,32 +130,52 @@ async def get_project_status(project_id: str) -> ProjectStatusResponse:
 # --------------------------------------------------------------------------- #
 
 
-async def _process_all_videos_task(project_id: str):
+async def _process_all_videos_task(project_id: str, model: str | None = None):
     project = store.get(project_id)
     if not project:
         return
     project.status = ProjectStatus.PROCESSING_VIDEOS
+    project.error_message = None
     await store.save(project)
+
+    failed_count = 0
+    processed_count = 0
 
     for video_id in list(project.video_orders):
         video = project.get_video(video_id)
         if video and video.status != VideoStatus.COMPLETED:
             try:
-                await video_rough_cut_pipeline(video, project_id)
-                await store.save(project)
+                await video_rough_cut_pipeline(video, project_id, model=model)
+                processed_count += 1
             except Exception as e:
+                # video.status and video.error_message already set by pipeline
                 logger.error(f"Processing failed for video {video_id}: {e}")
+                failed_count += 1
+            finally:
+                await store.save(project)
 
-    project.status = ProjectStatus.COMPLETED
+    if failed_count > 0 and processed_count == 0:
+        project.status = ProjectStatus.FAILED
+        project.error_message = f"{failed_count} video(s) failed to process"
+    elif failed_count > 0:
+        project.status = ProjectStatus.COMPLETED
+        project.error_message = (
+            f"{failed_count} video(s) failed, {processed_count} succeeded"
+        )
+    else:
+        project.status = ProjectStatus.COMPLETED
+        project.error_message = None
     await store.save(project)
 
 
 @router.post("/{project_id}/process", status_code=202)
-async def process_project(project_id: str, bg: BackgroundTasks):
+async def process_project(
+    project_id: str, bg: BackgroundTasks, model: str | None = None
+):
     project = store.get(project_id)
     if not project:
         raise HTTPException(404, "Project not found")
     if not project.videos:
         raise HTTPException(400, "Project has no videos to process")
-    bg.add_task(_process_all_videos_task, project_id)
+    bg.add_task(_process_all_videos_task, project_id, model)
     return {"message": "Processing started for all unprocessed videos"}

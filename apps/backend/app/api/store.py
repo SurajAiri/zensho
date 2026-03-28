@@ -1,28 +1,76 @@
-"""In-memory project store.
+import asyncio
+import os
 
-Simple dict-backed singleton that the routers use for CRUD.
-Data lives only in memory — lost on restart (fine for development).
-"""
+from loguru import logger
 
-from app.models.project import ProjectModel
+from app.models import ProjectModel
+from app.utils.constants import OUTPUT_DIR
 
 
 class ProjectStore:
-    def __init__(self) -> None:
-        self._projects: dict[str, ProjectModel] = {}
+    """In-memory project store backed by JSON files on disk.
 
-    async def save(self, project: ProjectModel) -> None:
-        self._projects[project.id] = project
+    Projects are lazily loaded: only fetched from disk when requested
+    and not already in the in-memory cache.
+    """
+
+    def __init__(self, base_dir: str = OUTPUT_DIR):
+        self.base_dir = base_dir
+        self._projects: dict[str, ProjectModel] = {}
+        self._lock = asyncio.Lock()
+
+    def _load_from_disk(self, project_id: str) -> ProjectModel | None:
+        """Try to load a single project from disk by ID."""
+        project_file = os.path.join(self.base_dir, project_id, "project.json")
+        if not os.path.exists(project_file):
+            return None
+        try:
+            with open(project_file) as f:
+                project = ProjectModel.model_validate_json(f.read())
+            self._projects[project.id] = project
+            logger.info(f"Lazy-loaded project '{project.name}' ({project.id})")
+            return project
+        except Exception as e:
+            logger.warning(f"Failed to load project from {project_file}: {e}")
+            return None
+
+    async def save(self, project: ProjectModel):
+        """Persist project to disk and update in-memory cache."""
+        async with self._lock:
+            out_dir = os.path.join(self.base_dir, project.id)
+            os.makedirs(out_dir, exist_ok=True)
+            path = os.path.join(out_dir, "project.json")
+            with open(path, "w") as f:
+                f.write(project.model_dump_json(indent=2))
+            self._projects[project.id] = project
 
     def get(self, project_id: str) -> ProjectModel | None:
-        return self._projects.get(project_id)
+        """Return project from cache, or lazy-load from disk if not cached."""
+        project = self._projects.get(project_id)
+        if project is not None:
+            return project
+        return self._load_from_disk(project_id)
 
     def list_all(self) -> list[ProjectModel]:
+        """List all projects by scanning the output directory.
+
+        Projects already in memory are returned from cache; others are
+        loaded on the fly.
+        """
+        if not os.path.exists(self.base_dir):
+            return []
+        for entry in os.scandir(self.base_dir):
+            if not entry.is_dir():
+                continue
+            if entry.name not in self._projects:
+                project_file = os.path.join(entry.path, "project.json")
+                if os.path.exists(project_file):
+                    self._load_from_disk(entry.name)
         return list(self._projects.values())
 
     async def delete(self, project_id: str) -> bool:
-        return self._projects.pop(project_id, None) is not None
+        async with self._lock:
+            return self._projects.pop(project_id, None) is not None
 
 
-# Module-level singleton
 store = ProjectStore()

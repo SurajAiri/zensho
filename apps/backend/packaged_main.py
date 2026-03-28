@@ -2,8 +2,7 @@ import os
 
 import uvicorn
 
-from app.main import app
-
+from app.api.app import app
 
 if __name__ == "__main__":
     host = os.getenv("BACKEND_HOST", "127.0.0.1")

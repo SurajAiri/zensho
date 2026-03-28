@@ -1,10 +1,11 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, net as electronNet } from 'electron'
 import { spawn, ChildProcess } from 'child_process'
 import http from 'http'
 import net from 'net'
 import fs from 'fs'
 import path from 'path'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 
 const backendHost = '127.0.0.1'
 const preferredBackendPort = Number.parseInt(process.env.BACKEND_PORT ?? '18765', 10)
@@ -302,6 +303,30 @@ app.whenReady().then(async () => {
   // 2. Resolve port (fast) then create the main window.
   const port = await resolveBackendPort()
   currentBackendUrl = `http://${backendHost}:${port}`
+
+  // Register protocol for local media
+  protocol.handle('zensho-media', (request) => {
+    // request.url is something like "zensho-media:///Users/suraj/my_video.mp4" (Unix)
+    // or "zensho-media://C:/Users/suraj/my_video.mp4" (Windows)
+    let filePath = request.url.slice('zensho-media://'.length)
+    if (process.platform === 'win32' && filePath.startsWith('/')) {
+      filePath = filePath.slice(1) // remove leading slash on Windows
+    }
+    // ensure decoded URI components (spaces in filename etc)
+    filePath = decodeURIComponent(filePath)
+    return electronNet.fetch(pathToFileURL(filePath).href)
+  })
+
+  // Register IPC handler for file selection
+  ipcMain.handle('dialog:selectVideoFiles', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+      title: 'Select Video Assets',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'avi', 'mkv', 'webm'] }]
+    })
+    if (canceled) return []
+    return filePaths
+  })
 
   createWindow(currentBackendUrl, splash)
 

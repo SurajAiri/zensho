@@ -5,6 +5,8 @@ import { electronAPI } from '@electron-toolkit/preload'
 export interface DesktopApi {
   platform: NodeJS.Platform
   backendUrl: string
+  selectVideoFiles: () => Promise<string[]>
+  getVideoFileUrl: (path: string) => string
 }
 
 declare global {
@@ -26,7 +28,9 @@ function resolveBackendUrl(): string {
 
 contextBridge.exposeInMainWorld('desktopApi', {
   platform: process.platform,
-  backendUrl: resolveBackendUrl()
+  backendUrl: resolveBackendUrl(),
+  selectVideoFiles: () => electronAPI.ipcRenderer.invoke('dialog:selectVideoFiles'),
+  getVideoFileUrl: (path: string) => `zensho-media://${path}`
 } satisfies DesktopApi)
 
 contextBridge.exposeInMainWorld('electron', electronAPI)

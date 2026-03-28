@@ -1,8 +1,14 @@
 import type {
+  CutStatus,
   EnvStatusResponse,
   ModelListResponse,
+  ProjectDetail,
+  ProjectStatusResponse,
   ProjectSummary,
-  ProviderListResponse
+  ProviderListResponse,
+  RoughCutResponse,
+  RoughCutSegment,
+  VideoAsset
 } from '@renderer/types/api'
 
 const BASE_URL = window.desktopApi?.backendUrl ?? 'http://127.0.0.1:18765'
@@ -41,6 +47,7 @@ export const api = {
   health: (): Promise<{ status: string }> => request('/health'),
 
   listProjects: (): Promise<ProjectSummary[]> => request('/api/projects'),
+  getProject: (projectId: string): Promise<ProjectDetail> => request(`/api/projects/${projectId}`),
   createProject: (payload: {
     name: string
     description?: string | null
@@ -49,6 +56,57 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload)
     }),
+
+  getProjectStatus: (projectId: string): Promise<ProjectStatusResponse> =>
+    request(`/api/projects/${projectId}/status`),
+
+  processProject: (projectId: string): Promise<{ message: string }> =>
+    request(`/api/projects/${projectId}/process`, { method: 'POST' }),
+
+  addVideo: (
+    projectId: string,
+    payload: { path: string; order?: number }
+  ): Promise<VideoAsset> =>
+    request(`/api/projects/${projectId}/videos`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  removeVideo: (projectId: string, videoId: string): Promise<void> =>
+    request(`/api/projects/${projectId}/videos/${videoId}`, { method: 'DELETE' }),
+
+  reorderVideos: (projectId: string, videoIds: string[]): Promise<{ video_orders: string[] }> =>
+    request(`/api/projects/${projectId}/videos/order`, {
+      method: 'PUT',
+      body: JSON.stringify({ video_ids: videoIds })
+    }),
+
+  processVideo: (
+    projectId: string,
+    videoId: string,
+    model?: string
+  ): Promise<{ message: string; status: string; video_id: string }> => {
+    const url = new URL(`${BASE_URL}/api/projects/${projectId}/videos/${videoId}/process`)
+    if (model) url.searchParams.append('model', model)
+    return request(url.pathname + url.search, { method: 'POST' })
+  },
+
+  getRoughCut: (projectId: string, videoId: string): Promise<RoughCutResponse> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/rough-cut`),
+
+  updateSegment: (
+    projectId: string,
+    videoId: string,
+    segmentIdx: number,
+    payload: { text?: string; status?: CutStatus }
+  ): Promise<RoughCutSegment> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/segments/${segmentIdx}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+
+  resetRoughCut: (projectId: string, videoId: string): Promise<{ message: string }> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/rough-cut/reset`, { method: 'POST' }),
 
   listProviders: (): Promise<ProviderListResponse> => request('/api/config/providers'),
   listModels: (): Promise<ModelListResponse> => request('/api/config/models'),

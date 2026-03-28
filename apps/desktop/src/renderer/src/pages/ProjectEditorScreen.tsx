@@ -1,0 +1,249 @@
+import { useEffect, useState, useRef } from 'react'
+import { toast } from 'sonner'
+
+import { api } from '@renderer/lib/api'
+import type { ProjectDetail, ProjectStatusResponse } from '@renderer/types/api'
+import { AssetsPanel } from '@renderer/components/editor/AssetsPanel'
+import { EditingPanel } from '@renderer/components/editor/EditingPanel'
+import { VideoPlayer, VideoPlayerRef } from '@renderer/components/editor/VideoPlayer'
+import { Timeline } from '@renderer/components/editor/Timeline'
+
+type ProjectEditorScreenProps = {
+  projectId: string
+  onBackToProjects: () => void
+}
+
+type EditorStep = 'assets' | 'edit' | 'export' | 'settings'
+
+export function ProjectEditorScreen({
+  projectId,
+  onBackToProjects
+}: ProjectEditorScreenProps): React.JSX.Element {
+  const [activeStep, setActiveStep] = useState<EditorStep>('assets')
+  const [project, setProject] = useState<ProjectDetail | null>(null)
+  const [projectStatus, setProjectStatus] = useState<ProjectStatusResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  // Player state
+  const playerRef = useRef<VideoPlayerRef>(null)
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(null)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+
+  // Load project logic
+  const loadProject = async (): Promise<void> => {
+    try {
+      const data = await api.getProject(projectId)
+      setProject(data)
+      if (data.video_orders.length > 0 && !activeVideoId) {
+        setActiveVideoId(data.video_orders[0])
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to load project')
+      onBackToProjects()
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Polling logic
+  useEffect(() => {
+    void loadProject()
+
+    let active = true
+    let timer: number | undefined
+
+    const poll = async (): Promise<void> => {
+      if (!active) return
+      try {
+        const statusData = await api.getProjectStatus(projectId)
+        if (active) {
+          setProjectStatus(statusData)
+          
+          // If we have an active video that was removed, change it
+          if (activeVideoId && !statusData.videos.some(v => v.video_id === activeVideoId)) {
+             setActiveVideoId(statusData.videos[0]?.video_id ?? null)
+          }
+
+          // If things are processing, we might want to refresh the main project data
+          // occasionally if status changed from processing to completed.
+          // For simplicity, just let status polling drive the UI state for now.
+        }
+      } catch {
+        // Silent fail for polling
+      }
+      
+      if (active) {
+        timer = window.setTimeout(poll, 2000)
+      }
+    }
+
+    void poll()
+
+    return () => {
+      active = false
+      if (timer) window.clearTimeout(timer)
+    }
+  }, [projectId])
+
+  const handleVideoSelect = (videoId: string): void => {
+    setActiveVideoId(videoId)
+  }
+
+  const handleSeek = (time: number): void => {
+    if (playerRef.current) {
+      playerRef.current.seek(time)
+    }
+  }
+
+  if (loading || !project) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-base text-content">
+        Loading project...
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-screen w-full flex-col bg-base overflow-hidden font-sans">
+      {/* Top Bar */}
+      <header className="flex h-14 shrink-0 items-center border-b border-white/5 bg-surface/80 px-4 backdrop-blur-md">
+        <button
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-content-muted hover:bg-white/10 hover:text-content transition-colors"
+          onClick={onBackToProjects}
+          title="Back to Projects"
+        >
+          <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+          </svg>
+        </button>
+        <div className="ml-4 truncate">
+          <h1 className="text-[14px] font-semibold text-content">{project.name}</h1>
+        </div>
+      </header>
+
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left Sidebar (Icon Nav) */}
+        <aside className="flex w-14 shrink-0 flex-col items-center border-r border-white/5 bg-surface/50 py-4 backdrop-blur-md z-10">
+          <nav className="flex flex-col gap-4">
+            <NavIcon
+              active={activeStep === 'assets'}
+              onClick={() => setActiveStep('assets')}
+              label="Assets"
+            >
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+            </NavIcon>
+
+            <NavIcon
+              active={activeStep === 'edit'}
+              onClick={() => setActiveStep('edit')}
+              label="Edit"
+            >
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </NavIcon>
+
+            <NavIcon
+              active={activeStep === 'export'}
+              onClick={() => setActiveStep('export')}
+              label="Export"
+            >
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+            </NavIcon>
+          </nav>
+        </aside>
+
+        {/* Center Content Area */}
+        <main className="flex flex-1 flex-col overflow-hidden bg-base relative">
+          <div className="flex flex-1 overflow-hidden">
+             {/* Dynamic Panel based on Step */}
+             <div className={`flex flex-1 overflow-hidden ${activeStep === 'edit' ? 'max-w-2xl border-r border-white/5' : ''}`}>
+                {activeStep === 'assets' && (
+                  <AssetsPanel 
+                    project={project} 
+                    projectStatus={projectStatus} 
+                    onProjectUpdated={loadProject}
+                    activeVideoId={activeVideoId}
+                    onSelectVideo={handleVideoSelect}
+                  />
+                )}
+                {activeStep === 'edit' && (
+                  <EditingPanel 
+                    project={project} 
+                    activeVideoId={activeVideoId}
+                    onSeek={handleSeek}
+                    onProjectUpdated={loadProject}
+                  />
+                )}
+                {activeStep === 'export' && (
+                  <div className="flex flex-1 items-center justify-center text-content-muted">
+                    Export component coming soon
+                  </div>
+                )}
+             </div>
+
+             {/* Right Panel (Video Player is sticky to the right in Edit mode) */}
+             {(activeStep === 'edit' || (activeStep === 'assets' && activeVideoId)) && (
+               <div className="flex flex-col w-full md:w-[400px] lg:w-[480px] shrink-0 bg-surface/30">
+                  <div className="p-4 flex-1">
+                    {activeVideoId ? (
+                       <VideoPlayer 
+                          ref={playerRef}
+                          video={project.videos[activeVideoId]} 
+                          onTimeUpdate={setCurrentTime}
+                          onDurationChange={setDuration}
+                       />
+                    ) : (
+                      <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-surface/50 border border-white/5 text-sm text-content-muted">
+                        No video selected
+                      </div>
+                    )}
+                  </div>
+               </div>
+             )}
+          </div>
+
+          {/* Bottom Bar: Timeline */}
+          {(activeStep === 'edit' || activeStep === 'assets') && project.video_orders.length > 0 && activeVideoId && (
+            <Timeline 
+              project={project} 
+              activeVideoId={activeVideoId} 
+              currentTime={currentTime}
+              duration={duration}
+              onSeek={handleSeek}
+            />
+          )}
+
+        </main>
+      </div>
+    </div>
+  )
+}
+
+function NavIcon({ active, onClick, children, label }: { active: boolean, onClick: () => void, children: React.ReactNode, label: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`group relative flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 ${
+        active 
+          ? 'bg-brand-medium text-white shadow-glow' 
+          : 'text-content-muted hover:bg-white/10 hover:text-content'
+      }`}
+    >
+      {children}
+      
+      {/* Tooltip */}
+      <div className="pointer-events-none absolute left-full ml-3 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="rounded-md bg-surface px-2 py-1 text-xs font-medium text-content shadow-panel border border-white/10 whitespace-nowrap">
+          {label}
+        </div>
+      </div>
+    </button>
+  )
+}

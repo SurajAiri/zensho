@@ -7,6 +7,7 @@ import type { ProjectSummary } from '@renderer/types/api'
 
 type HomeScreenProps = {
   onGoToSettings: () => void
+  onOpenProject: (projectId: string) => void
 }
 
 const statusBadgeClasses: Record<string, string> = {
@@ -23,7 +24,7 @@ function formatStatus(status: string): string {
     .join(' ')
 }
 
-export function HomeScreen({ onGoToSettings }: HomeScreenProps): React.JSX.Element {
+export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): React.JSX.Element {
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
@@ -152,8 +153,9 @@ export function HomeScreen({ onGoToSettings }: HomeScreenProps): React.JSX.Eleme
             return (
               <article
                 key={project.id}
+                onClick={() => onOpenProject(project.id)}
                 style={{ animationDelay: `${index * 50}ms` }}
-                className="group relative flex h-[160px] flex-col rounded-3xl bg-surface/60 p-5 shadow-panel border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-elevated hover:border-white/10 fade-in-up"
+                className="group relative flex h-[160px] cursor-pointer flex-col rounded-3xl bg-surface/60 p-5 shadow-panel border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-elevated hover:border-white/10 fade-in-up"
               >
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="line-clamp-1 text-[17px] font-bold text-content">

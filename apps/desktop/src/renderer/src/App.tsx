@@ -4,12 +4,14 @@ import { Toaster } from 'sonner'
 import { api } from '@renderer/lib/api'
 import { HomeScreen } from '@renderer/pages/HomeScreen'
 import { SettingsScreen } from '@renderer/pages/SettingsScreen'
+import { ProjectEditorScreen } from '@renderer/pages/ProjectEditorScreen'
 
-type ScreenName = 'projects' | 'settings'
+type ScreenName = 'projects' | 'settings' | 'project-edit'
 type HealthStatus = 'checking' | 'healthy' | 'offline'
 
 function App(): React.JSX.Element {
   const [activeScreen, setActiveScreen] = useState<ScreenName>('projects')
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [healthStatus, setHealthStatus] = useState<HealthStatus>('checking')
 
   useEffect(() => {
@@ -84,6 +86,27 @@ function App(): React.JSX.Element {
     )
   }
 
+  if (activeScreen === 'project-edit' && activeProjectId) {
+    return (
+      <main className="relative flex min-h-screen w-full overflow-hidden bg-base text-content font-sans">
+        <Toaster 
+          theme="dark" 
+          position="bottom-right" 
+          toastOptions={{
+            className: 'border-white/10 bg-surface/90 text-content shadow-elevated backdrop-blur-2xl',
+          }}
+        />
+        <ProjectEditorScreen 
+          projectId={activeProjectId} 
+          onBackToProjects={() => {
+            setActiveProjectId(null)
+            setActiveScreen('projects')
+          }} 
+        />
+      </main>
+    )
+  }
+
   return (
     <main className="relative flex min-h-screen w-full overflow-hidden bg-base text-content font-sans">
       <Toaster 
@@ -150,7 +173,13 @@ function App(): React.JSX.Element {
 
       <section className="relative z-10 h-screen flex-1 overflow-y-auto px-8 py-8 md:px-12 fade-in-up">
         {activeScreen === 'projects' ? (
-          <HomeScreen onGoToSettings={() => setActiveScreen('settings')} />
+          <HomeScreen 
+            onGoToSettings={() => setActiveScreen('settings')} 
+            onOpenProject={(id) => {
+              setActiveProjectId(id)
+              setActiveScreen('project-edit')
+            }}
+          />
         ) : (
           <SettingsScreen onBackToProjects={() => setActiveScreen('projects')} />
         )}

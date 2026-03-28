@@ -1,3 +1,7 @@
+// ---------------------------------------------------------------------------
+// Project
+// ---------------------------------------------------------------------------
+
 export type ProjectSummary = {
   id: string
   name: string
@@ -5,6 +9,135 @@ export type ProjectSummary = {
   status: string
   video_count: number
 }
+
+export type ProjectDetail = {
+  id: string
+  name: string
+  description: string | null
+  status: string
+  error_message: string | null
+  video_orders: string[]
+  videos: Record<string, VideoAsset>
+  exports: Record<string, ExportInfo>
+}
+
+// ---------------------------------------------------------------------------
+// Video
+// ---------------------------------------------------------------------------
+
+export type VideoStatus =
+  | 'queued'
+  | 'pre_processing'
+  | 'transcribing'
+  | 'rough_cutting'
+  | 'completed'
+  | 'failed'
+
+export type VideoType = 'facecam' | 'screencast'
+
+export type VideoAsset = {
+  id: string
+  name: string
+  path: string
+  audio_path: string | null
+  fps: number | null
+  fps_numerator: number | null
+  fps_denominator: number | null
+  duration: number | null
+  type: VideoType
+  status: VideoStatus
+  error_message: string | null
+  transcript: TranscriptModel | null
+  rough_cut_ai: RoughCutModel | null
+  rough_cut_human: RoughCutModel | null
+}
+
+// ---------------------------------------------------------------------------
+// Transcript
+// ---------------------------------------------------------------------------
+
+export type TranscriptSegment = {
+  text: string
+  start: number
+  end: number
+  words: string[]
+  word_start_times: number[]
+}
+
+export type TranscriptModel = {
+  transcript: string
+  segments: TranscriptSegment[]
+  duration: number
+  language: string
+}
+
+// ---------------------------------------------------------------------------
+// Rough Cut
+// ---------------------------------------------------------------------------
+
+export type CutStatus = 'valid' | 'invalid' | 'silence'
+
+export type RoughCutSegment = {
+  text: string
+  start: number
+  end: number
+  word_start_times: number[]
+  status: CutStatus
+}
+
+export type RoughCutModel = {
+  segments: RoughCutSegment[]
+  duration: number
+  aligned: boolean
+  extras: unknown
+}
+
+export type RoughCutResponse = {
+  source: 'ai' | 'human'
+  rough_cut: RoughCutModel
+}
+
+// ---------------------------------------------------------------------------
+// Export
+// ---------------------------------------------------------------------------
+
+export type ExportInfo = {
+  export_type: string
+  status: string
+  output_path: string | null
+  error: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Status Polling
+// ---------------------------------------------------------------------------
+
+export type VideoStatusInfo = {
+  video_id: string
+  name: string
+  status: string
+  error_message: string | null
+}
+
+export type ExportStatusInfo = {
+  export_type: string
+  status: string
+  output_path: string | null
+  download_url: string | null
+  error: string | null
+}
+
+export type ProjectStatusResponse = {
+  project_id: string
+  project_name: string
+  project_status: string
+  videos: VideoStatusInfo[]
+  exports: ExportStatusInfo[]
+}
+
+// ---------------------------------------------------------------------------
+// Config (existing)
+// ---------------------------------------------------------------------------
 
 export type ProviderInfo = {
   slug: string

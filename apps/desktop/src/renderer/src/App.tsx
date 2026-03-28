@@ -1,117 +1,111 @@
-import Versions from './components/Versions'
-import electronLogo from './assets/electron.svg'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-type EndpointResult = {
-  endpoint: '/health' | '/api/message'
-  ok: boolean
-  status?: number
-  body?: unknown
-  error?: string
-}
+import { api } from '@renderer/lib/api'
+import { HomeScreen } from '@renderer/pages/HomeScreen'
+import { SettingsScreen } from '@renderer/pages/SettingsScreen'
+
+type ScreenName = 'projects' | 'settings'
+type HealthStatus = 'checking' | 'healthy' | 'offline'
 
 function App(): React.JSX.Element {
-  const [isTesting, setIsTesting] = useState(false)
-  const [results, setResults] = useState<EndpointResult[]>([])
+  const [activeScreen, setActiveScreen] = useState<ScreenName>('projects')
+  const [healthStatus, setHealthStatus] = useState<HealthStatus>('checking')
 
-  const ipcHandle = (): void => window.electron.ipcRenderer.send('ping')
+  useEffect(() => {
+    let active = true
 
-  const runBackendTest = async (): Promise<void> => {
-    setIsTesting(true)
-    setResults([])
-
-    const baseUrl = window.desktopApi?.backendUrl ?? 'http://127.0.0.1:18765'
-    const endpoints: Array<EndpointResult['endpoint']> = ['/health', '/api/message']
-    const nextResults: EndpointResult[] = []
-
-    for (const endpoint of endpoints) {
+    const checkHealth = async (): Promise<void> => {
       try {
-        const response = await fetch(`${baseUrl}${endpoint}`)
-        let payload: unknown = null
-
-        try {
-          payload = await response.json()
-        } catch {
-          payload = await response.text()
+        await api.health()
+        if (active) {
+          setHealthStatus('healthy')
         }
-
-        nextResults.push({
-          endpoint,
-          ok: response.ok,
-          status: response.status,
-          body: payload
-        })
-      } catch (error) {
-        nextResults.push({
-          endpoint,
-          ok: false,
-          error: error instanceof Error ? error.message : String(error)
-        })
+      } catch {
+        if (active) {
+          setHealthStatus('offline')
+        }
       }
     }
 
-    setResults(nextResults)
-    setIsTesting(false)
-  }
-
-  const allHealthy = results.length > 0 && results.every((result) => result.ok)
+    void checkHealth()
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
-    <>
-      <img alt="logo" className="logo" src={electronLogo} />
-      <div className="creator">Powered by electron-vite</div>
-      <div className="text">
-        Build an Electron app with <span className="react">React</span>
-        &nbsp;and <span className="ts">TypeScript</span>
+    <main className="relative flex min-h-screen w-full overflow-hidden bg-[var(--z-bg-base)] text-[var(--z-text-primary)]">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-24 -top-32 h-80 w-80 rounded-full bg-[var(--z-brand-medium)]/15 blur-3xl" />
+        <div className="absolute -bottom-24 right-0 h-96 w-96 rounded-full bg-[var(--z-brand-dark)]/35 blur-3xl" />
       </div>
-      <p className="tip">
-        Please try pressing <code>F12</code> to open the devTool
-      </p>
-      <div className="actions">
-        <div className="action">
-          <a href="https://electron-vite.org/" target="_blank" rel="noreferrer">
-            Documentation
-          </a>
+
+      <aside className="relative z-10 flex w-full max-w-[260px] flex-col border-r border-[var(--z-border)]/35 bg-[var(--z-bg-surface)]/55 p-5 backdrop-blur-xl">
+        <div>
+          <p className="text-xs uppercase tracking-[0.28em] text-[var(--z-text-muted)]">Zensho</p>
+          <h1 className="mt-2 text-2xl font-semibold">Desktop Editor</h1>
+          <p className="mt-1 text-sm text-[var(--z-text-muted)]">Automatic rough cut workflow</p>
         </div>
-        <div className="action">
-          <a target="_blank" rel="noreferrer" onClick={ipcHandle}>
-            Send IPC
-          </a>
-        </div>
-        <div className="action">
-          <button type="button" onClick={runBackendTest} disabled={isTesting}>
-            {isTesting ? 'Testing backend...' : 'Test Backend'}
+
+        <nav className="mt-8 grid gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveScreen('projects')}
+            className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+              activeScreen === 'projects'
+                ? 'border-[var(--z-border)] bg-[var(--z-bg-elevated)] text-[var(--z-text-primary)]'
+                : 'border-transparent text-[var(--z-text-muted)] hover:border-[var(--z-border)]/40 hover:bg-[var(--z-bg-elevated)]/40'
+            }`}
+          >
+            Projects
           </button>
-        </div>
-      </div>
-      {results.length > 0 && (
-        <div className="backend-status" role="status" aria-live="polite">
-          <div className={`backend-summary ${allHealthy ? 'ok' : 'fail'}`}>
-            {allHealthy
-              ? 'Backend is reachable from desktop app.'
-              : 'One or more backend checks failed.'}
+          <button
+            type="button"
+            onClick={() => setActiveScreen('settings')}
+            className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+              activeScreen === 'settings'
+                ? 'border-[var(--z-border)] bg-[var(--z-bg-elevated)] text-[var(--z-text-primary)]'
+                : 'border-transparent text-[var(--z-text-muted)] hover:border-[var(--z-border)]/40 hover:bg-[var(--z-bg-elevated)]/40'
+            }`}
+          >
+            Settings
+          </button>
+        </nav>
+
+        <div className="mt-auto rounded-xl border border-[var(--z-border)]/35 bg-[var(--z-bg-base)]/60 p-3 text-xs text-[var(--z-text-muted)]">
+          <div className="mb-2 font-semibold uppercase tracking-wider">Backend</div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-block h-2.5 w-2.5 rounded-full ${
+                healthStatus === 'healthy'
+                  ? 'bg-[var(--z-status-success)]'
+                  : healthStatus === 'offline'
+                    ? 'bg-[var(--z-status-danger)]'
+                    : 'animate-pulse bg-[var(--z-status-warning)]'
+              }`}
+            />
+            <span>
+              {healthStatus === 'healthy'
+                ? 'Connected'
+                : healthStatus === 'offline'
+                  ? 'Offline'
+                  : 'Checking...'}
+            </span>
           </div>
-          <ul>
-            {results.map((result) => (
-              <li key={result.endpoint} className={result.ok ? 'ok' : 'fail'}>
-                <strong>{result.endpoint}</strong>
-                <span>
-                  {result.ok
-                    ? ` OK (${result.status})`
-                    : ` Failed${result.status ? ` (${result.status})` : ''}`}
-                </span>
-                {result.error ? (
-                  <pre>{result.error}</pre>
-                ) : (
-                  <pre>{JSON.stringify(result.body, null, 2)}</pre>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2 break-all text-[11px] text-[var(--z-text-muted)]/90">
+            {api.baseUrl}
+          </div>
         </div>
-      )}
-      <Versions></Versions>
-    </>
+      </aside>
+
+      <section className="relative z-10 h-screen flex-1 overflow-y-auto px-5 py-6 md:px-8">
+        {activeScreen === 'projects' ? (
+          <HomeScreen onGoToSettings={() => setActiveScreen('settings')} />
+        ) : (
+          <SettingsScreen onBackToProjects={() => setActiveScreen('projects')} />
+        )}
+      </section>
+    </main>
   )
 }
 

@@ -1,0 +1,23 @@
+/* Centralized theme palette: update these tokens to add themes later. */
+:root {
+  --z-brand-darkest: #0d1f23;
+  --z-brand-darker: #132e35;
+  --z-brand-dark: #2d4a53;
+  --z-brand-medium: #69818d;
+  --z-brand-light: #afb3b7;
+  --z-brand-medium-dark: #5a636a;
+
+  --z-bg-base: var(--z-brand-darkest);
+  --z-bg-surface: var(--z-brand-darker);
+  --z-bg-elevated: var(--z-brand-dark);
+  --z-bg-muted: var(--z-brand-medium-dark);
+
+  --z-text-primary: var(--z-brand-light);
+  --z-text-muted: #90a0a8;
+  --z-border: var(--z-brand-medium);
+
+  --z-status-success: #4bc08a;
+  --z-status-warning: #e0b65a;
+  --z-status-danger: #d46d6d;
+  --z-status-info: #7ba8cb;
+}

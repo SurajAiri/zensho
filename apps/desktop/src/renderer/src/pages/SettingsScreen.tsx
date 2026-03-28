@@ -170,7 +170,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
 
   return (
     <div className="space-y-6">
-      <header className="rounded-2xl border border-[var(--z-border)]/30 bg-[var(--z-bg-surface)]/75 p-6 backdrop-blur-md">
+      <header className="rounded-2xl bg-[var(--z-bg-surface)]/72 p-6 shadow-[0_28px_65px_-44px_rgba(0,0,0,0.88)] backdrop-blur-md">
         <p className="text-xs uppercase tracking-[0.2em] text-[var(--z-text-muted)]">
           Configuration
         </p>
@@ -186,7 +186,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
           <button
             type="button"
             onClick={onBackToProjects}
-            className="rounded-lg border border-[var(--z-border)] bg-[var(--z-bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--z-text-primary)] transition hover:translate-y-[-1px] hover:bg-[var(--z-bg-muted)]"
+            className="rounded-lg bg-[var(--z-bg-elevated)]/95 px-4 py-2 text-sm font-medium text-[var(--z-text-primary)] shadow-[0_14px_26px_-20px_rgba(0,0,0,0.9)] transition hover:translate-y-[-1px] hover:bg-[var(--z-bg-muted)]"
           >
             Back To Projects
           </button>
@@ -195,10 +195,10 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
 
       {(state.error || state.message) && (
         <div
-          className={`rounded-lg border px-4 py-3 text-sm ${
+          className={`rounded-lg px-4 py-3 text-sm ${
             state.error
-              ? 'border-[var(--z-status-danger)]/50 bg-[var(--z-status-danger)]/10 text-[var(--z-status-danger)]'
-              : 'border-[var(--z-status-success)]/50 bg-[var(--z-status-success)]/10 text-[var(--z-status-success)]'
+              ? 'bg-[var(--z-status-danger)]/12 text-[var(--z-status-danger)] shadow-[inset_0_0_0_1px_rgba(212,109,109,0.32)]'
+              : 'bg-[var(--z-status-success)]/12 text-[var(--z-status-success)] shadow-[inset_0_0_0_1px_rgba(75,192,138,0.32)]'
           }`}
         >
           {state.error ?? state.message}
@@ -206,13 +206,13 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
       )}
 
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-[var(--z-border)]/30 bg-[var(--z-bg-surface)]/70 p-5 backdrop-blur-md">
+        <div className="rounded-2xl bg-[var(--z-bg-surface)]/68 p-5 shadow-[0_24px_60px_-42px_rgba(0,0,0,0.9)] backdrop-blur-md">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-semibold text-[var(--z-text-primary)]">LLM Providers</h2>
             <button
               type="button"
               onClick={() => void loadSettings()}
-              className="rounded-md border border-[var(--z-border)]/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-text-primary)] transition hover:bg-[var(--z-bg-elevated)]"
+              className="rounded-md bg-[var(--z-bg-elevated)]/88 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-text-primary)] shadow-[0_10px_22px_-18px_rgba(0,0,0,0.9)] transition hover:bg-[var(--z-bg-muted)]"
             >
               Refresh
             </button>
@@ -222,7 +222,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
             {providers.map((provider) => (
               <article
                 key={provider.slug}
-                className="rounded-xl border border-[var(--z-border)]/25 bg-[var(--z-bg-base)]/70 p-4"
+                className="rounded-xl bg-[var(--z-bg-base)]/72 p-4 shadow-[0_18px_36px_-30px_rgba(0,0,0,0.9)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -235,10 +235,10 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
                     type="button"
                     onClick={() => void onToggleProvider(provider)}
                     disabled={state.loading}
-                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition ${
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition ${
                       provider.enabled
-                        ? 'border-[var(--z-status-success)]/60 bg-[var(--z-status-success)]/15 text-[var(--z-status-success)]'
-                        : 'border-[var(--z-border)] text-[var(--z-text-primary)] hover:bg-[var(--z-bg-elevated)]'
+                        ? 'bg-[var(--z-status-success)]/16 text-[var(--z-status-success)]'
+                        : 'bg-[var(--z-bg-elevated)]/92 text-[var(--z-text-primary)] hover:bg-[var(--z-bg-muted)]'
                     }`}
                   >
                     {provider.enabled ? 'Enabled' : 'Disabled'}
@@ -247,15 +247,15 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
 
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <span
-                    className={`rounded-full border px-2 py-1 ${
+                    className={`rounded-full px-2 py-1 ${
                       provider.has_api_key
-                        ? 'border-[var(--z-status-success)]/50 text-[var(--z-status-success)]'
-                        : 'border-[var(--z-status-warning)]/50 text-[var(--z-status-warning)]'
+                        ? 'bg-[var(--z-status-success)]/14 text-[var(--z-status-success)]'
+                        : 'bg-[var(--z-status-warning)]/14 text-[var(--z-status-warning)]'
                     }`}
                   >
                     API Key: {provider.has_api_key ? 'Set' : 'Missing'}
                   </span>
-                  <span className="rounded-full border border-[var(--z-border)]/60 px-2 py-1 text-[var(--z-text-muted)]">
+                  <span className="rounded-full bg-[var(--z-bg-surface)]/88 px-2 py-1 text-[var(--z-text-muted)]">
                     Models: {provider.models.length}
                   </span>
                 </div>
@@ -271,12 +271,12 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
                         }))
                       }
                       placeholder="https://example.com/openai/v1"
-                      className="min-w-0 flex-1 rounded-lg border border-[var(--z-border)]/60 bg-[var(--z-bg-base)]/80 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none transition focus:border-[var(--z-status-info)]"
+                      className="min-w-0 flex-1 rounded-lg bg-[var(--z-bg-base)]/82 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none shadow-[inset_0_0_0_1px_rgba(105,129,141,0.2)] transition focus:shadow-[inset_0_0_0_1.5px_rgba(123,168,203,0.85)]"
                     />
                     <button
                       type="button"
                       onClick={() => void onSaveProviderUrl(provider)}
-                      className="rounded-lg border border-[var(--z-border)] bg-[var(--z-bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--z-text-primary)] transition hover:bg-[var(--z-bg-muted)]"
+                      className="rounded-lg bg-[var(--z-bg-elevated)]/95 px-3 py-2 text-sm font-medium text-[var(--z-text-primary)] shadow-[0_14px_26px_-20px_rgba(0,0,0,0.9)] transition hover:bg-[var(--z-bg-muted)]"
                     >
                       Save URL
                     </button>
@@ -288,7 +288,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
         </div>
 
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[var(--z-border)]/30 bg-[var(--z-bg-surface)]/70 p-5 backdrop-blur-md">
+          <div className="rounded-2xl bg-[var(--z-bg-surface)]/68 p-5 shadow-[0_24px_60px_-42px_rgba(0,0,0,0.9)] backdrop-blur-md">
             <h2 className="text-xl font-semibold text-[var(--z-text-primary)]">Default Model</h2>
             <p className="mt-1 text-sm text-[var(--z-text-muted)]">
               Pick the default model used in rough-cut processing requests.
@@ -297,7 +297,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
               <select
                 value={defaultModelDraft}
                 onChange={(event) => setDefaultModelDraft(event.target.value)}
-                className="min-w-[220px] flex-1 rounded-lg border border-[var(--z-border)]/60 bg-[var(--z-bg-base)]/80 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none"
+                className="min-w-[220px] flex-1 rounded-lg bg-[var(--z-bg-base)]/82 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none shadow-[inset_0_0_0_1px_rgba(105,129,141,0.2)]"
               >
                 {availableModelOptions.length === 0 && (
                   <option value="">No models available</option>
@@ -312,7 +312,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
                 type="button"
                 disabled={state.loading || !defaultModelDraft}
                 onClick={() => void onSaveDefaultModel()}
-                className="rounded-lg border border-[var(--z-border)] bg-[var(--z-bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--z-text-primary)] transition hover:bg-[var(--z-bg-muted)] disabled:opacity-60"
+                className="rounded-lg bg-[var(--z-bg-elevated)]/95 px-3 py-2 text-sm font-medium text-[var(--z-text-primary)] shadow-[0_14px_26px_-20px_rgba(0,0,0,0.9)] transition hover:bg-[var(--z-bg-muted)] disabled:opacity-60"
               >
                 Save Model
               </button>
@@ -324,14 +324,14 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--z-border)]/30 bg-[var(--z-bg-surface)]/70 p-5 backdrop-blur-md">
+          <div className="rounded-2xl bg-[var(--z-bg-surface)]/68 p-5 shadow-[0_24px_60px_-42px_rgba(0,0,0,0.9)] backdrop-blur-md">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-semibold text-[var(--z-text-primary)]">API Keys</h2>
               <button
                 type="button"
                 disabled={state.loading}
                 onClick={() => void onClearAllKeys()}
-                className="rounded-md border border-[var(--z-status-danger)]/60 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-status-danger)] transition hover:bg-[var(--z-status-danger)]/10"
+                className="rounded-md bg-[var(--z-status-danger)]/16 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-status-danger)] transition hover:bg-[var(--z-status-danger)]/24"
               >
                 Clear All
               </button>
@@ -341,17 +341,17 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
               {(envStatus?.keys ?? []).map((item) => (
                 <div
                   key={item.key}
-                  className="rounded-xl border border-[var(--z-border)]/25 bg-[var(--z-bg-base)]/70 p-3"
+                  className="rounded-xl bg-[var(--z-bg-base)]/72 p-3 shadow-[0_16px_30px_-26px_rgba(0,0,0,0.88)]"
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <div className="text-sm font-semibold text-[var(--z-text-primary)]">
                       {item.key}
                     </div>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-xs ${
+                      className={`rounded-full px-2 py-0.5 text-xs ${
                         item.is_set
-                          ? 'border-[var(--z-status-success)]/60 text-[var(--z-status-success)]'
-                          : 'border-[var(--z-status-warning)]/60 text-[var(--z-status-warning)]'
+                          ? 'bg-[var(--z-status-success)]/16 text-[var(--z-status-success)]'
+                          : 'bg-[var(--z-status-warning)]/16 text-[var(--z-status-warning)]'
                       }`}
                     >
                       {item.is_set ? 'Set' : 'Missing'}
@@ -369,13 +369,13 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
                         }))
                       }
                       placeholder="Enter API key value"
-                      className="min-w-0 flex-1 rounded-lg border border-[var(--z-border)]/60 bg-[var(--z-bg-base)]/80 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none transition focus:border-[var(--z-status-info)]"
+                      className="min-w-0 flex-1 rounded-lg bg-[var(--z-bg-base)]/82 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none shadow-[inset_0_0_0_1px_rgba(105,129,141,0.2)] transition focus:shadow-[inset_0_0_0_1.5px_rgba(123,168,203,0.85)]"
                     />
                     <button
                       type="button"
                       onClick={() => void onSaveApiKey(item.key)}
                       disabled={state.loading}
-                      className="rounded-lg border border-[var(--z-border)] bg-[var(--z-bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--z-text-primary)] transition hover:bg-[var(--z-bg-muted)] disabled:opacity-60"
+                      className="rounded-lg bg-[var(--z-bg-elevated)]/95 px-3 py-2 text-sm font-medium text-[var(--z-text-primary)] shadow-[0_14px_26px_-20px_rgba(0,0,0,0.9)] transition hover:bg-[var(--z-bg-muted)] disabled:opacity-60"
                     >
                       Save
                     </button>
@@ -383,7 +383,7 @@ export function SettingsScreen({ onBackToProjects }: SettingsScreenProps): React
                       type="button"
                       onClick={() => void onClearApiKey(item.key)}
                       disabled={state.loading}
-                      className="rounded-lg border border-[var(--z-status-danger)]/60 px-3 py-2 text-sm font-medium text-[var(--z-status-danger)] transition hover:bg-[var(--z-status-danger)]/10 disabled:opacity-60"
+                      className="rounded-lg bg-[var(--z-status-danger)]/15 px-3 py-2 text-sm font-medium text-[var(--z-status-danger)] transition hover:bg-[var(--z-status-danger)]/24 disabled:opacity-60"
                     >
                       Clear
                     </button>

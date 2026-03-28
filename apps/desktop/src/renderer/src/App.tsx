@@ -40,7 +40,7 @@ function App(): React.JSX.Element {
         <div className="absolute -bottom-24 right-0 h-96 w-96 rounded-full bg-[var(--z-brand-dark)]/35 blur-3xl" />
       </div>
 
-      <aside className="relative z-10 flex w-full max-w-[260px] flex-col border-r border-[var(--z-border)]/35 bg-[var(--z-bg-surface)]/55 p-5 backdrop-blur-xl">
+      <aside className="relative z-10 flex w-full max-w-[260px] flex-col bg-[linear-gradient(180deg,rgba(19,46,53,0.78)_0%,rgba(19,46,53,0.58)_100%)] p-5 shadow-[8px_0_28px_-22px_rgba(0,0,0,0.85)] backdrop-blur-xl">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--z-text-muted)]">Zensho</p>
           <h1 className="mt-2 text-2xl font-semibold">Desktop Editor</h1>
@@ -51,10 +51,10 @@ function App(): React.JSX.Element {
           <button
             type="button"
             onClick={() => setActiveScreen('projects')}
-            className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+            className={`rounded-xl px-4 py-3 text-left text-sm font-semibold transition ${
               activeScreen === 'projects'
-                ? 'border-[var(--z-border)] bg-[var(--z-bg-elevated)] text-[var(--z-text-primary)]'
-                : 'border-transparent text-[var(--z-text-muted)] hover:border-[var(--z-border)]/40 hover:bg-[var(--z-bg-elevated)]/40'
+                ? 'bg-[var(--z-bg-elevated)]/95 text-[var(--z-text-primary)] shadow-[0_10px_26px_-18px_rgba(0,0,0,0.85)]'
+                : 'text-[var(--z-text-muted)] hover:bg-[var(--z-bg-elevated)]/45 hover:text-[var(--z-text-primary)]'
             }`}
           >
             Projects
@@ -62,17 +62,17 @@ function App(): React.JSX.Element {
           <button
             type="button"
             onClick={() => setActiveScreen('settings')}
-            className={`rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
+            className={`rounded-xl px-4 py-3 text-left text-sm font-semibold transition ${
               activeScreen === 'settings'
-                ? 'border-[var(--z-border)] bg-[var(--z-bg-elevated)] text-[var(--z-text-primary)]'
-                : 'border-transparent text-[var(--z-text-muted)] hover:border-[var(--z-border)]/40 hover:bg-[var(--z-bg-elevated)]/40'
+                ? 'bg-[var(--z-bg-elevated)]/95 text-[var(--z-text-primary)] shadow-[0_10px_26px_-18px_rgba(0,0,0,0.85)]'
+                : 'text-[var(--z-text-muted)] hover:bg-[var(--z-bg-elevated)]/45 hover:text-[var(--z-text-primary)]'
             }`}
           >
             Settings
           </button>
         </nav>
 
-        <div className="mt-auto rounded-xl border border-[var(--z-border)]/35 bg-[var(--z-bg-base)]/60 p-3 text-xs text-[var(--z-text-muted)]">
+        <div className="mt-auto rounded-xl bg-[var(--z-bg-base)]/65 p-3 text-xs text-[var(--z-text-muted)] shadow-[0_12px_28px_-18px_rgba(0,0,0,0.85)]">
           <div className="mb-2 font-semibold uppercase tracking-wider">Backend</div>
           <div className="flex items-center gap-2">
             <span

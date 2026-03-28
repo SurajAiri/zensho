@@ -1,23 +1,32 @@
-/* Centralized theme palette: update these tokens to add themes later. */
-:root {
-  --z-brand-darkest: #0d1f23;
-  --z-brand-darker: #132e35;
-  --z-brand-dark: #2d4a53;
-  --z-brand-medium: #69818d;
-  --z-brand-light: #afb3b7;
-  --z-brand-medium-dark: #5a636a;
+@theme {
+  --color-brand-darkest: #0d1f23;
+  --color-brand-darker: #132e35;
+  --color-brand-dark: #2d4a53;
+  --color-brand-medium: #69818d;
+  --color-brand-light: #afb3b7;
+  --color-brand-medium-dark: #5a636a;
 
-  --z-bg-base: var(--z-brand-darkest);
-  --z-bg-surface: var(--z-brand-darker);
-  --z-bg-elevated: var(--z-brand-dark);
-  --z-bg-muted: var(--z-brand-medium-dark);
+  --color-base: var(--color-brand-darkest);
+  --color-surface: var(--color-brand-darker);
+  --color-elevated: var(--color-brand-dark);
+  --color-muted: var(--color-brand-medium-dark);
 
-  --z-text-primary: var(--z-brand-light);
-  --z-text-muted: #90a0a8;
-  --z-border: var(--z-brand-medium);
+  --color-content: var(--color-brand-light);
+  --color-content-muted: #90a0a8;
+  --color-border: var(--color-brand-medium);
 
-  --z-status-success: #4bc08a;
-  --z-status-warning: #e0b65a;
-  --z-status-danger: #d46d6d;
-  --z-status-info: #7ba8cb;
+  --color-success: #4bc08a;
+  --color-warning: #e0b65a;
+  --color-danger: #d46d6d;
+  --color-info: #7ba8cb;
+
+  --font-sans: 'Inter', 'Avenir Next', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+  
+  --shadow-glow: 0 0 20px rgba(0,0,0,0.5);
+  --shadow-panel: 0 4px 20px -2px rgba(0,0,0,0.4);
+  --shadow-elevated: 0 8px 30px -4px rgba(0,0,0,0.5);
 }

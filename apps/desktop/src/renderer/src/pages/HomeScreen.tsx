@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
 import { api } from '@renderer/lib/api'
 import { getStatusTone } from '@renderer/theme/colors'
@@ -9,10 +10,10 @@ type HomeScreenProps = {
 }
 
 const statusBadgeClasses: Record<string, string> = {
-  success: 'bg-[var(--z-status-success)]/16 text-[var(--z-status-success)]',
-  warning: 'bg-[var(--z-status-warning)]/16 text-[var(--z-status-warning)]',
-  danger: 'bg-[var(--z-status-danger)]/16 text-[var(--z-status-danger)]',
-  info: 'bg-[var(--z-status-info)]/16 text-[var(--z-status-info)]'
+  success: 'bg-success/15 text-success',
+  warning: 'bg-warning/15 text-warning',
+  danger: 'bg-danger/15 text-danger',
+  info: 'bg-info/15 text-info'
 }
 
 function formatStatus(status: string): string {
@@ -25,32 +26,19 @@ function formatStatus(status: string): string {
 export function HomeScreen({ onGoToSettings }: HomeScreenProps): React.JSX.Element {
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [isCreating, setIsCreating] = useState(false)
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
 
-  const stats = useMemo(() => {
-    const processing = projects.filter((project) =>
-      ['queued', 'processing_videos', 'in_progress'].includes(project.status)
-    ).length
-
-    return {
-      total: projects.length,
-      done: projects.filter((project) => project.status === 'completed').length,
-      processing
-    }
-  }, [projects])
-
   const loadProjects = async (): Promise<void> => {
     setLoading(true)
-    setError(null)
 
     try {
       const response = await api.listProjects()
       setProjects(response)
     } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : 'Could not load projects')
+      toast.error(fetchError instanceof Error ? fetchError.message : 'Could not load projects')
     } finally {
       setLoading(false)
     }
@@ -60,27 +48,45 @@ export function HomeScreen({ onGoToSettings }: HomeScreenProps): React.JSX.Eleme
     void loadProjects()
   }, [])
 
+  useEffect(() => {
+    if (!isCreateDialogOpen) {
+      return
+    }
+
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !isCreating) {
+        setIsCreateDialogOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isCreateDialogOpen, isCreating])
+
   const onCreateProject = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
 
     if (!name.trim()) {
-      setError('Project name is required.')
+      toast.error('Project name is required.')
       return
     }
 
     setIsCreating(true)
-    setError(null)
 
     try {
       await api.createProject({
         name: name.trim(),
         description: description.trim() ? description.trim() : null
       })
+      toast.success('Project created successfully!')
       setName('')
       setDescription('')
+      setIsCreateDialogOpen(false)
       await loadProjects()
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : 'Project creation failed')
+      toast.error(createError instanceof Error ? createError.message : 'Project creation failed')
     } finally {
       setIsCreating(false)
     }
@@ -88,159 +94,160 @@ export function HomeScreen({ onGoToSettings }: HomeScreenProps): React.JSX.Eleme
 
   return (
     <div className="space-y-6">
-      <header className="rounded-2xl bg-[var(--z-bg-surface)]/72 p-6 shadow-[0_28px_65px_-44px_rgba(0,0,0,0.88)] backdrop-blur-md">
-        <p className="text-xs uppercase tracking-[0.2em] text-[var(--z-text-muted)]">Workspace</p>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+      <header className="rounded-3xl bg-surface/50 p-6 shadow-elevated border border-white/5 backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-[var(--z-text-primary)]">
-              Rough Cut Projects
+            <h1 className="text-3xl font-bold tracking-tight text-content">
+              Projects
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[var(--z-text-muted)]">
-              Create and manage editing projects, then process videos with your FastAPI pipeline.
+            <p className="mt-1.5 text-[15px] text-content-muted">
+              Keep it simple: create a project or open an existing one.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onGoToSettings}
-            className="rounded-lg bg-[var(--z-bg-elevated)]/95 px-4 py-2 text-sm font-medium text-[var(--z-text-primary)] shadow-[0_14px_26px_-20px_rgba(0,0,0,0.9)] transition hover:translate-y-[-1px] hover:bg-[var(--z-bg-muted)]"
-          >
-            Open Settings
-          </button>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-[var(--z-bg-base)]/62 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-            <div className="text-xs uppercase tracking-wider text-[var(--z-text-muted)]">Total</div>
-            <div className="mt-1 text-2xl font-semibold text-[var(--z-text-primary)]">
-              {stats.total}
-            </div>
-          </div>
-          <div className="rounded-xl bg-[var(--z-bg-base)]/62 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-            <div className="text-xs uppercase tracking-wider text-[var(--z-text-muted)]">
-              Processing
-            </div>
-            <div className="mt-1 text-2xl font-semibold text-[var(--z-status-warning)]">
-              {stats.processing}
-            </div>
-          </div>
-          <div className="rounded-xl bg-[var(--z-bg-base)]/62 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-            <div className="text-xs uppercase tracking-wider text-[var(--z-text-muted)]">
-              Completed
-            </div>
-            <div className="mt-1 text-2xl font-semibold text-[var(--z-status-success)]">
-              {stats.done}
-            </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void loadProjects()}
+              className="rounded-xl bg-elevated/70 px-4 py-2.5 text-[13px] font-semibold text-content transition-colors duration-200 hover:bg-muted shadow-sm border border-white/10"
+            >
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={onGoToSettings}
+              className="rounded-xl bg-elevated/70 px-4 py-2.5 text-[13px] font-semibold text-content transition-colors duration-200 hover:bg-muted shadow-sm border border-white/10"
+            >
+              Settings
+            </button>
           </div>
         </div>
       </header>
 
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr),minmax(0,1fr)]">
-        <div className="rounded-2xl bg-[var(--z-bg-surface)]/68 p-5 shadow-[0_24px_60px_-42px_rgba(0,0,0,0.9)] backdrop-blur-md">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-[var(--z-text-primary)]">
-              Existing Projects
-            </h2>
-            <button
-              type="button"
-              onClick={() => void loadProjects()}
-              className="rounded-md bg-[var(--z-bg-elevated)]/88 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-text-primary)] shadow-[0_10px_22px_-18px_rgba(0,0,0,0.9)] transition hover:bg-[var(--z-bg-muted)]"
-            >
-              Refresh
-            </button>
-          </div>
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => {
+            setIsCreateDialogOpen(true)
+          }}
+          className="group relative flex h-[160px] flex-col justify-center items-center overflow-hidden rounded-3xl bg-surface/40 p-5 text-center shadow-panel border border-brand-medium/20 text-content transition-all duration-300 hover:-translate-y-1 hover:bg-brand-medium/10 hover:shadow-elevated hover:border-brand-medium/40"
+        >
+          <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-base/80 text-3xl font-light text-content shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:bg-base">
+            +
+          </span>
+          <h2 className="text-[16px] font-semibold text-content">New Project</h2>
+          <p className="mt-1 text-[13px] text-content-muted">Start fresh</p>
+        </button>
 
-          {loading ? (
-            <div className="rounded-xl bg-[var(--z-bg-base)]/68 p-6 text-sm text-[var(--z-text-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
-              Loading projects...
-            </div>
-          ) : projects.length === 0 ? (
-            <div className="rounded-xl bg-[var(--z-bg-base)]/60 p-6 text-sm text-[var(--z-text-muted)] shadow-[inset_0_0_0_1px_rgba(105,129,141,0.22)]">
-              No projects yet. Create your first project from the panel on the right.
-            </div>
-          ) : (
-            <div className="grid gap-3">
-              {projects.map((project) => {
-                const tone = getStatusTone(project.status)
-                return (
-                  <article
-                    key={project.id}
-                    className="rounded-xl bg-[var(--z-bg-base)]/72 p-4 shadow-[0_18px_36px_-30px_rgba(0,0,0,0.9)] transition duration-150 hover:translate-y-[-1px] hover:bg-[var(--z-bg-elevated)]/48"
+        {loading ? (
+          <article className="col-span-1 flex h-[160px] items-center justify-center rounded-3xl bg-surface/30 border border-white/5 p-5 text-[14px] text-content-muted shadow-panel backdrop-blur-md">
+            Loading your projects...
+          </article>
+        ) : projects.length === 0 ? (
+          <article className="col-span-1 md:col-span-2 flex h-[160px] items-center justify-center rounded-3xl bg-surface/30 border border-white/5 p-5 text-[14px] text-content-muted shadow-panel backdrop-blur-md">
+            No projects yet. Create your first one to get started.
+          </article>
+        ) : (
+          projects.map((project, index) => {
+            const tone = getStatusTone(project.status)
+            return (
+              <article
+                key={project.id}
+                style={{ animationDelay: `${index * 50}ms` }}
+                className="group relative flex h-[160px] flex-col rounded-3xl bg-surface/60 p-5 shadow-panel border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-elevated hover:border-white/10 fade-in-up"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="line-clamp-1 text-[17px] font-bold text-content">
+                    {project.name}
+                  </h3>
+                  <span
+                    className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-lg font-semibold text-[var(--z-text-primary)]">
-                          {project.name}
-                        </h3>
-                        <p className="mt-1 text-sm text-[var(--z-text-muted)]">
-                          {project.description || 'No project description yet.'}
-                        </p>
-                      </div>
-                      <span
-                        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeClasses[tone]}`}
-                      >
-                        {formatStatus(project.status)}
-                      </span>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-3 text-xs text-[var(--z-text-muted)]">
-                      <span className="rounded-md bg-[var(--z-bg-surface)]/88 px-2 py-1">
-                        Videos: {project.video_count}
-                      </span>
-                      <span className="rounded-md bg-[var(--z-bg-surface)]/88 px-2 py-1">
-                        ID: {project.id.slice(0, 8)}
-                      </span>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        <aside className="rounded-2xl bg-[var(--z-bg-surface)]/68 p-5 shadow-[0_24px_60px_-42px_rgba(0,0,0,0.9)] backdrop-blur-md">
-          <h2 className="text-xl font-semibold text-[var(--z-text-primary)]">Create New Project</h2>
-          <p className="mt-1 text-sm text-[var(--z-text-muted)]">
-            Start a new project and add videos from the next steps.
-          </p>
-
-          <form className="mt-4 space-y-3" onSubmit={(event) => void onCreateProject(event)}>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold uppercase tracking-wider text-[var(--z-text-muted)]">
-                Title
-              </label>
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Podcast Episode 12"
-                className="w-full rounded-lg bg-[var(--z-bg-base)]/82 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none ring-0 shadow-[inset_0_0_0_1px_rgba(105,129,141,0.2)] transition focus:shadow-[inset_0_0_0_1.5px_rgba(123,168,203,0.85)]"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold uppercase tracking-wider text-[var(--z-text-muted)]">
-                Description
-              </label>
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                rows={4}
-                placeholder="Short project summary and editorial objective"
-                className="w-full resize-none rounded-lg bg-[var(--z-bg-base)]/82 px-3 py-2 text-sm text-[var(--z-text-primary)] outline-none shadow-[inset_0_0_0_1px_rgba(105,129,141,0.2)] transition focus:shadow-[inset_0_0_0_1.5px_rgba(123,168,203,0.85)]"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={isCreating}
-              className="w-full rounded-lg bg-[var(--z-bg-elevated)]/95 px-4 py-2 text-sm font-semibold text-[var(--z-text-primary)] shadow-[0_16px_30px_-22px_rgba(0,0,0,0.88)] transition hover:translate-y-[-1px] hover:bg-[var(--z-bg-muted)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isCreating ? 'Creating...' : 'Create Project'}
-            </button>
-          </form>
-
-          {error && (
-            <div className="mt-4 rounded-lg bg-[var(--z-status-danger)]/12 px-3 py-2 text-sm text-[var(--z-status-danger)] shadow-[inset_0_0_0_1px_rgba(212,109,109,0.32)]">
-              {error}
-            </div>
-          )}
-        </aside>
+                    {formatStatus(project.status)}
+                  </span>
+                </div>
+                <p className="mt-2 line-clamp-2 text-[14px] text-content-muted leading-relaxed flex-1">
+                  {project.description || 'No description provided.'}
+                </p>
+                <div className="mt-auto pt-4 flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-base/80 px-2.5 py-1 text-[12px] font-medium text-content-muted shadow-sm border border-white/5">
+                    Videos: <span className="text-content">{project.video_count}</span>
+                  </span>
+                  <span className="rounded-lg bg-base/80 px-2.5 py-1 text-[12px] font-mono text-content-muted/80 shadow-sm border border-white/5">
+                    {project.id.slice(0, 8)}
+                  </span>
+                </div>
+              </article>
+            )
+          })
+        )}
       </section>
+
+      {isCreateDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm transition-opacity duration-300"
+          onClick={() => {
+            if (!isCreating) {
+              setIsCreateDialogOpen(false)
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md scale-100 rounded-[2rem] bg-surface/95 p-8 shadow-2xl border border-white/10 backdrop-blur-xl transition-transform duration-300"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight text-content">Create Project</h2>
+                <p className="mt-1 text-sm text-content-muted">Give your new workspace a name.</p>
+              </div>
+            </div>
+
+            <form className="space-y-5" onSubmit={(event) => void onCreateProject(event)}>
+              <div className="space-y-1.5">
+                <label className="px-1 text-[12px] font-bold uppercase tracking-wider text-content-muted">
+                  Project Title
+                </label>
+                <input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="E.g. Summer Vlog"
+                  autoFocus
+                  className="w-full rounded-2xl bg-base border border-white/10 px-4 py-3.5 text-[15px] font-medium text-content outline-none transition-all focus:border-brand-medium/60 focus:ring-4 focus:ring-brand-medium/10"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="px-1 text-[12px] font-bold uppercase tracking-wider text-content-muted">
+                  Description <span className="opacity-60 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  rows={3}
+                  placeholder="What is this project about?"
+                  className="w-full resize-none rounded-2xl bg-base border border-white/10 px-4 py-3.5 text-[15px] text-content outline-none transition-all focus:border-brand-medium/60 focus:ring-4 focus:ring-brand-medium/10"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateDialogOpen(false)}
+                  disabled={isCreating}
+                  className="rounded-xl px-4 py-2.5 text-[14px] font-semibold text-content-muted transition-colors hover:bg-base hover:text-content disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating}
+                  className="rounded-xl bg-content px-6 py-2.5 text-[14px] font-bold text-base transition-all hover:-translate-y-0.5 hover:shadow-glow disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                >
+                  {isCreating ? 'Creating...' : 'Create now'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

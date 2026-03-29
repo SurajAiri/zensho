@@ -6,6 +6,7 @@ import { api } from '@renderer/lib/api'
 import type { ProjectDetail, ProjectStatusResponse } from '@renderer/types/api'
 import { AssetsPanel } from '@renderer/components/editor/AssetsPanel'
 import { EditingPanel } from '@renderer/components/editor/EditingPanel'
+import { ExportPanel } from '@renderer/components/editor/ExportPanel'
 import { VideoPlayer, VideoPlayerRef } from '@renderer/components/editor/VideoPlayer'
 import { Timeline } from '@renderer/components/editor/Timeline'
 
@@ -40,10 +41,13 @@ export function ProjectEditorScreen({
       setProject(data)
 
       // Automatically determine if we need to poll
-      const hasProcessing = Object.values(data.videos).some(
+      const hasProcessingVideos = Object.values(data.videos).some(
         (v) => v.status !== 'completed' && v.status !== 'failed'
       )
-      setIsServerProcessing(hasProcessing)
+      const hasProcessingExports = Object.values(data.exports || {}).some(
+        (e) => e.status === 'processing'
+      )
+      setIsServerProcessing(hasProcessingVideos || hasProcessingExports)
 
       setActiveVideoId((prev) => {
         if (!prev || !data.video_orders.includes(prev)) {
@@ -86,11 +90,14 @@ export function ProjectEditorScreen({
             return prev
           })
 
-          const stillProcessing = statusData.videos.some(
+          const stillProcessingVideos = statusData.videos.some(
             (v) => v.status !== 'completed' && v.status !== 'failed' && v.status !== 'ready'
           )
+          const stillProcessingExports = (statusData.exports || []).some(
+            (e) => e.status === 'processing'
+          )
 
-          if (stillProcessing) {
+          if (stillProcessingVideos || stillProcessingExports) {
             timer = window.setTimeout(poll, 2000)
           } else {
             setIsServerProcessing(false) // stop polling
@@ -258,9 +265,7 @@ export function ProjectEditorScreen({
                     />
                   )}
                   {activeStep === 'export' && (
-                    <div className="flex flex-1 items-center justify-center text-content-muted">
-                      Export component coming soon
-                    </div>
+                    <ExportPanel project={project} onProjectUpdated={loadProject} />
                   )}
                 </Panel>
 

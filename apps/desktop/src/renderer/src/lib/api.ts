@@ -132,6 +132,15 @@ export const api = {
   resetRoughCut: (projectId: string, videoId: string): Promise<{ message: string }> =>
     request(`/api/projects/${projectId}/videos/${videoId}/rough-cut/reset`, { method: 'POST' }),
 
+  exportPreview: (projectId: string): Promise<{ message: string }> =>
+    request(`/api/projects/${projectId}/export/preview`, { method: 'POST' }),
+
+  exportFinal: (projectId: string): Promise<{ message: string }> =>
+    request(`/api/projects/${projectId}/export/final`, { method: 'POST' }),
+
+  exportDaVinci: (projectId: string): Promise<{ message: string }> =>
+    request(`/api/projects/${projectId}/export/davinci`, { method: 'POST' }),
+
   listProviders: (): Promise<ProviderListResponse> => request('/api/config/providers'),
   listModels: (): Promise<ModelListResponse> => request('/api/config/models'),
   getEnvStatus: (): Promise<EnvStatusResponse> => request('/api/config/env/status'),

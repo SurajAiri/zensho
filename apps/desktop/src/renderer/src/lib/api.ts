@@ -57,6 +57,18 @@ export const api = {
       body: JSON.stringify(payload)
     }),
 
+  updateProject: (
+    projectId: string,
+    payload: { name?: string; description?: string | null }
+  ): Promise<ProjectDetail> =>
+    request(`/api/projects/${projectId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+
+  deleteProject: (projectId: string): Promise<void> =>
+    request(`/api/projects/${projectId}`, { method: 'DELETE' }),
+
   getProjectStatus: (projectId: string): Promise<ProjectStatusResponse> =>
     request(`/api/projects/${projectId}/status`),
 

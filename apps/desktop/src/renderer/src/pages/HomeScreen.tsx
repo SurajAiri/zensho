@@ -27,8 +27,11 @@ function formatStatus(status: string): string {
 export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): React.JSX.Element {
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [loading, setLoading] = useState(true)
-  const [isCreating, setIsCreating] = useState(false)
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [dialogMode, setDialogMode] = useState<'create' | 'edit'>('create')
+  const [editProjectId, setEditProjectId] = useState<string | null>(null)
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
 
@@ -50,13 +53,19 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
   }, [])
 
   useEffect(() => {
-    if (!isCreateDialogOpen) {
+    const handleClickOutside = () => setOpenDropdownId(null)
+    window.addEventListener('click', handleClickOutside)
+    return () => window.removeEventListener('click', handleClickOutside)
+  }, [])
+
+  useEffect(() => {
+    if (!isDialogOpen) {
       return
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !isCreating) {
-        setIsCreateDialogOpen(false)
+      if (event.key === 'Escape' && !isSaving) {
+        setIsDialogOpen(false)
       }
     }
 
@@ -64,9 +73,28 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [isCreateDialogOpen, isCreating])
+  }, [isDialogOpen, isSaving])
 
-  const onCreateProject = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+  const handleEditClick = (project: ProjectSummary) => {
+    setDialogMode('edit')
+    setEditProjectId(project.id)
+    setName(project.name)
+    setDescription(project.description || '')
+    setIsDialogOpen(true)
+  }
+
+  const handleDeleteProject = async (projectId: string) => {
+    if (!confirm('Are you sure you want to delete this project? This action cannot be undone.')) return
+    try {
+      await api.deleteProject(projectId)
+      toast.success('Project deleted successfully')
+      await loadProjects()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete project')
+    }
+  }
+
+  const onSaveProject = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
 
     if (!name.trim()) {
@@ -74,22 +102,30 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
       return
     }
 
-    setIsCreating(true)
+    setIsSaving(true)
 
     try {
-      await api.createProject({
-        name: name.trim(),
-        description: description.trim() ? description.trim() : null
-      })
-      toast.success('Project created successfully!')
+      if (dialogMode === 'create') {
+        await api.createProject({
+          name: name.trim(),
+          description: description.trim() ? description.trim() : null
+        })
+        toast.success('Project created successfully!')
+      } else if (dialogMode === 'edit' && editProjectId) {
+        await api.updateProject(editProjectId, {
+          name: name.trim(),
+          description: description.trim() ? description.trim() : null
+        })
+        toast.success('Project updated successfully!')
+      }
       setName('')
       setDescription('')
-      setIsCreateDialogOpen(false)
+      setIsDialogOpen(false)
       await loadProjects()
-    } catch (createError) {
-      toast.error(createError instanceof Error ? createError.message : 'Project creation failed')
+    } catch (saveError) {
+      toast.error(saveError instanceof Error ? saveError.message : 'Project save failed')
     } finally {
-      setIsCreating(false)
+      setIsSaving(false)
     }
   }
 
@@ -128,7 +164,11 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
         <button
           type="button"
           onClick={() => {
-            setIsCreateDialogOpen(true)
+            setDialogMode('create')
+            setName('')
+            setDescription('')
+            setEditProjectId(null)
+            setIsDialogOpen(true)
           }}
           className="group relative flex h-[160px] flex-col justify-center items-center overflow-hidden rounded-3xl bg-surface/40 p-5 text-center shadow-panel border border-brand-medium/20 text-content transition-all duration-300 hover:-translate-y-1 hover:bg-brand-medium/10 hover:shadow-elevated hover:border-brand-medium/40"
         >
@@ -157,15 +197,50 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
                 style={{ animationDelay: `${index * 50}ms` }}
                 className="group relative flex h-[160px] cursor-pointer flex-col rounded-3xl bg-surface/60 p-5 shadow-panel border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-elevated hover:border-white/10 fade-in-up"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="line-clamp-1 text-[17px] font-bold text-content">
+                <div className="flex items-start justify-between gap-3 relative">
+                  <h3 className="line-clamp-1 text-[17px] font-bold text-content flex-1">
                     {project.name}
                   </h3>
-                  <span
-                    className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
-                  >
-                    {formatStatus(project.status)}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
+                    >
+                      {formatStatus(project.status)}
+                    </span>
+                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenDropdownId(openDropdownId === project.id ? null : project.id)}
+                        className="p-1 -ml-1 text-content-muted hover:text-content hover:bg-white/10 rounded-lg transition-colors"
+                      >
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                        </svg>
+                      </button>
+                      {openDropdownId === project.id && (
+                        <div className="absolute right-0 top-full mt-1 w-36 rounded-xl bg-surface/95 shadow-elevated border border-white/10 overflow-hidden z-[100] backdrop-blur-xl fade-in-up">
+                          <button
+                            onClick={() => {
+                              setOpenDropdownId(null)
+                              handleEditClick(project)
+                            }}
+                            className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                          >
+                            Edit Project
+                          </button>
+                          <button
+                            onClick={() => {
+                              setOpenDropdownId(null)
+                              void handleDeleteProject(project.id)
+                            }}
+                            className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-danger hover:bg-danger/10 transition-colors"
+                          >
+                            Delete Project
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 <p className="mt-2 line-clamp-2 text-[14px] text-content-muted leading-relaxed flex-1">
                   {project.description || 'No description provided.'}
@@ -184,12 +259,12 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
         )}
       </section>
 
-      {isCreateDialogOpen && (
+      {isDialogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm transition-opacity duration-300"
           onClick={() => {
-            if (!isCreating) {
-              setIsCreateDialogOpen(false)
+            if (!isSaving) {
+              setIsDialogOpen(false)
             }
           }}
         >
@@ -199,12 +274,16 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
           >
             <div className="mb-6 flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold tracking-tight text-content">Create Project</h2>
-                <p className="mt-1 text-sm text-content-muted">Give your new workspace a name.</p>
+                <h2 className="text-2xl font-bold tracking-tight text-content">
+                  {dialogMode === 'create' ? 'Create Project' : 'Edit Project'}
+                </h2>
+                <p className="mt-1 text-sm text-content-muted">
+                  {dialogMode === 'create' ? 'Give your new workspace a name.' : 'Update your project details.'}
+                </p>
               </div>
             </div>
 
-            <form className="space-y-5" onSubmit={(event) => void onCreateProject(event)}>
+            <form className="space-y-5" onSubmit={(event) => void onSaveProject(event)}>
               <div className="space-y-1.5">
                 <label className="px-1 text-[12px] font-bold uppercase tracking-wider text-content-muted">
                   Project Title
@@ -232,18 +311,18 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
               <div className="flex justify-end gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => setIsCreateDialogOpen(false)}
-                  disabled={isCreating}
+                  onClick={() => setIsDialogOpen(false)}
+                  disabled={isSaving}
                   className="rounded-xl px-4 py-2.5 text-[14px] font-semibold text-content-muted transition-colors hover:bg-base hover:text-content disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isCreating}
+                  disabled={isSaving}
                   className="rounded-xl bg-content px-6 py-2.5 text-[14px] font-bold text-base transition-all hover:-translate-y-0.5 hover:shadow-glow disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
-                  {isCreating ? 'Creating...' : 'Create now'}
+                  {isSaving ? 'Saving...' : dialogMode === 'create' ? 'Create now' : 'Save changes'}
                 </button>
               </div>
             </form>

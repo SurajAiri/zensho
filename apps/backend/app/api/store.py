@@ -1,5 +1,6 @@
 import asyncio
 import os
+import shutil
 
 from loguru import logger
 
@@ -33,6 +34,19 @@ class ProjectStore:
         except Exception as e:
             logger.warning(f"Failed to load project from {project_file}: {e}")
             return None
+
+    def _delete_project_from_disk(self, project_id: str):
+        """Delete project directory and all contents from disk recursively."""
+        project_dir = os.path.join(self.base_dir, project_id)
+        if os.path.exists(project_dir):
+            try:
+                # shutil.rmtree deletes the directory and everything inside it
+                shutil.rmtree(project_dir)
+                logger.info(f"Deleted project directory from disk: {project_dir}")
+            except Exception as e:
+                logger.warning(f"Failed to delete project directory {project_dir}: {e}")
+        else:
+            logger.warning(f"Project directory not found for deletion: {project_dir}")
 
     async def save(self, project: ProjectModel):
         """Persist project to disk and update in-memory cache."""
@@ -70,7 +84,10 @@ class ProjectStore:
 
     async def delete(self, project_id: str) -> bool:
         async with self._lock:
-            return self._projects.pop(project_id, None) is not None
+            if self._projects.pop(project_id, None) is not None:
+                self._delete_project_from_disk(project_id)
+                return True
+        return False
 
 
 store = ProjectStore()

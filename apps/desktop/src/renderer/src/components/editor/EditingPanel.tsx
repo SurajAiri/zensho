@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '@renderer/lib/api'
@@ -20,10 +20,19 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
   const [roughCutReq, setRoughCutReq] = useState<RoughCutResponse | null>(null)
   const [loading, setLoading] = useState(false)
 
+  const prevVideoIdRef = useRef<string | null>(activeVideoId)
+
   useEffect(() => {
     if (!activeVideoId) {
       setRoughCutReq(null)
       return
+    }
+
+    // Force clear old data if we switched to a different video entirely
+    // This allows the full loading screen to render cleanly for the new video
+    if (activeVideoId !== prevVideoIdRef.current) {
+      setRoughCutReq(null)
+      prevVideoIdRef.current = activeVideoId
     }
 
     let isMounted = true
@@ -300,7 +309,7 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
 
       {/* Editor Content Area */}
       <div className="flex-1 overflow-y-auto px-6 py-6">
-         {loading ? (
+         {loading && !roughCutReq ? (
             <div className="flex h-full items-center justify-center text-sm text-content-muted animate-pulse">
                Loading transcript...
             </div>

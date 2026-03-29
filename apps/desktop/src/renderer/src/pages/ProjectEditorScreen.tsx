@@ -23,6 +23,7 @@ export function ProjectEditorScreen({
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const [projectStatus, setProjectStatus] = useState<ProjectStatusResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [isServerProcessing, setIsServerProcessing] = useState(false)
 
   // Player state
   const playerRef = useRef<VideoPlayerRef>(null)
@@ -35,7 +36,13 @@ export function ProjectEditorScreen({
     try {
       const data = await api.getProject(projectId)
       setProject(data)
-      setProject(data)
+
+      // Automatically determine if we need to poll
+      const hasProcessing = Object.values(data.videos).some(v => 
+        v.status !== 'completed' && v.status !== 'failed'
+      )
+      setIsServerProcessing(hasProcessing)
+
       setActiveVideoId((prev) => {
          if (!prev || !data.video_orders.includes(prev)) {
             return data.video_orders.length > 0 ? data.video_orders[0] : null
@@ -50,9 +57,14 @@ export function ProjectEditorScreen({
     }
   }
 
-  // Polling logic
+  // Initial load effect
   useEffect(() => {
     void loadProject()
+  }, [projectId])
+
+  // Polling logic - only runs dynamically when there is active server processing!
+  useEffect(() => {
+    if (!isServerProcessing) return
 
     let active = true
     let timer: number | undefined
@@ -72,16 +84,21 @@ export function ProjectEditorScreen({
              return prev
           })
 
-          // If things are processing, we might want to refresh the main project data
-          // occasionally if status changed from processing to completed.
-          // For simplicity, just let status polling drive the UI state for now.
+          const stillProcessing = statusData.videos.some(v => 
+            v.status !== 'completed' && v.status !== 'failed' && v.status !== 'ready'
+          )
+          
+          if (stillProcessing) {
+             timer = window.setTimeout(poll, 2000)
+          } else {
+             setIsServerProcessing(false) // stop polling 
+             void loadProject() // Final data refresh to catch completed statuses!
+          }
         }
       } catch {
-        // Silent fail for polling
-      }
-      
-      if (active) {
-        timer = window.setTimeout(poll, 2000)
+        if (active) {
+           timer = window.setTimeout(poll, 5000) // Fallback backoff
+        }
       }
     }
 
@@ -91,7 +108,7 @@ export function ProjectEditorScreen({
       active = false
       if (timer) window.clearTimeout(timer)
     }
-  }, [projectId])
+  }, [projectId, isServerProcessing])
 
   const handleVideoSelect = (videoId: string): void => {
     setActiveVideoId(videoId)

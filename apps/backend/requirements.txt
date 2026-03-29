@@ -7,3 +7,4 @@ opentimelineio-plugins
 ordered-enum 
 pydantic 
 python-dotenv 
+litellm==1.82.0

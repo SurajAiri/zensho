@@ -120,7 +120,7 @@ async function resolveBackendPort(): Promise<number> {
   return allocateEphemeralPort()
 }
 
-async function waitForBackendReady(port: number, timeoutMs = 8000): Promise<boolean> {
+async function waitForBackendReady(port: number, timeoutMs = 30_000): Promise<boolean> {
   const start = Date.now()
 
   while (Date.now() - start < timeoutMs) {
@@ -128,7 +128,7 @@ async function waitForBackendReady(port: number, timeoutMs = 8000): Promise<bool
       return true
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 300))
   }
 
   return false

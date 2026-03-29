@@ -1,6 +1,6 @@
 {
   "name": "@demo/desktop",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "An Electron application with React and TypeScript",
   "private": true,
   "main": "./out/main/index.js",
@@ -22,13 +22,12 @@
     "build:linux": "pnpm build:backend && pnpm build && electron-builder --linux",
     "postinstall": "electron-builder install-app-deps"
   },
-  "dependencies": {
+
+  "devDependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "react-resizable-panels": "^4.8.0",
-    "sonner": "^2.0.7"
-  },
-  "devDependencies": {
+    "sonner": "^2.0.7",
     "7zip-bin": "^5.2.0",
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",
     "@electron-toolkit/eslint-config-ts": "^3.1.0",

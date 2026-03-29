@@ -67,19 +67,30 @@ function App(): React.JSX.Element {
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-medium/10 blur-[100px]" />
         </div>
-        
+
         <div className="relative z-10 flex flex-col items-center justify-center fade-in-up">
           <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-surface/50 border border-white/10 shadow-2xl backdrop-blur-xl mb-6">
             <span className="text-4xl font-light text-content">Z</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-content">Zensho</h1>
           <p className="mt-2 text-sm text-content-muted">
-            {healthStatus === 'checking' ? 'Starting AI Engine...' : 'Waiting for backend to be ready...'}
+            {healthStatus === 'checking'
+              ? 'Starting AI Engine...'
+              : 'Waiting for backend to be ready...'}
           </p>
           <div className="mt-8 flex gap-2">
-            <div className="h-2 w-2 rounded-full bg-brand-medium animate-bounce" style={{ animationDelay: '0ms' }} />
-            <div className="h-2 w-2 rounded-full bg-brand-medium animate-bounce" style={{ animationDelay: '150ms' }} />
-            <div className="h-2 w-2 rounded-full bg-brand-medium animate-bounce" style={{ animationDelay: '300ms' }} />
+            <div
+              className="h-2 w-2 rounded-full bg-brand-medium animate-bounce"
+              style={{ animationDelay: '0ms' }}
+            />
+            <div
+              className="h-2 w-2 rounded-full bg-brand-medium animate-bounce"
+              style={{ animationDelay: '150ms' }}
+            />
+            <div
+              className="h-2 w-2 rounded-full bg-brand-medium animate-bounce"
+              style={{ animationDelay: '300ms' }}
+            />
           </div>
         </div>
       </main>
@@ -89,19 +100,20 @@ function App(): React.JSX.Element {
   if (activeScreen === 'project-edit' && activeProjectId) {
     return (
       <main className="relative flex min-h-screen w-full overflow-hidden bg-base text-content font-sans">
-        <Toaster 
-          theme="dark" 
-          position="bottom-right" 
+        <Toaster
+          theme="dark"
+          position="bottom-right"
           toastOptions={{
-            className: 'border-white/10 bg-surface/90 text-content shadow-elevated backdrop-blur-2xl',
+            className:
+              'border-white/10 bg-surface/90 text-content shadow-elevated backdrop-blur-2xl'
           }}
         />
-        <ProjectEditorScreen 
-          projectId={activeProjectId} 
+        <ProjectEditorScreen
+          projectId={activeProjectId}
           onBackToProjects={() => {
             setActiveProjectId(null)
             setActiveScreen('projects')
-          }} 
+          }}
         />
       </main>
     )
@@ -109,11 +121,11 @@ function App(): React.JSX.Element {
 
   return (
     <main className="relative flex min-h-screen w-full overflow-hidden bg-base text-content font-sans">
-      <Toaster 
-        theme="dark" 
-        position="bottom-right" 
+      <Toaster
+        theme="dark"
+        position="bottom-right"
         toastOptions={{
-          className: 'border-white/10 bg-surface/90 text-content shadow-elevated backdrop-blur-2xl',
+          className: 'border-white/10 bg-surface/90 text-content shadow-elevated backdrop-blur-2xl'
         }}
       />
       {/* Background Ambience */}
@@ -124,8 +136,10 @@ function App(): React.JSX.Element {
 
       <aside className="relative z-10 flex w-full max-w-[260px] flex-col bg-surface/40 border-r border-white/5 p-6 shadow-2xl backdrop-blur-2xl">
         <div className="px-1">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-content-muted/80">Zensho</p>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-content">Desktop Editor</h1>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-content-muted/80">
+            Zensho
+          </p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-content">AI Video Editor</h1>
           <p className="mt-1.5 text-[13px] text-content-muted">Automatic rough cut workflow</p>
         </div>
 
@@ -155,17 +169,20 @@ function App(): React.JSX.Element {
         </nav>
 
         <div className="mt-auto rounded-2xl bg-base/60 border border-white/5 p-4 shadow-panel backdrop-blur-md">
-          <div className="mb-3 text-[10px] font-bold uppercase tracking-widest text-content-muted/70">Backend</div>
+          <div className="mb-3 text-[10px] font-bold uppercase tracking-widest text-content-muted/70">
+            Backend
+          </div>
           <div className="flex items-center gap-3">
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-40"></span>
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
             </span>
-            <span className="text-sm font-medium text-content/90">
-              Connected
-            </span>
+            <span className="text-sm font-medium text-content/90">Connected</span>
           </div>
-          <div className="mt-2 truncate text-[11px] font-mono text-content-muted/50" title={api.baseUrl}>
+          <div
+            className="mt-2 truncate text-[11px] font-mono text-content-muted/50"
+            title={api.baseUrl}
+          >
             {api.baseUrl}
           </div>
         </div>
@@ -173,8 +190,8 @@ function App(): React.JSX.Element {
 
       <section className="relative z-10 h-screen flex-1 overflow-y-auto px-8 py-8 md:px-12 fade-in-up">
         {activeScreen === 'projects' ? (
-          <HomeScreen 
-            onGoToSettings={() => setActiveScreen('settings')} 
+          <HomeScreen
+            onGoToSettings={() => setActiveScreen('settings')}
             onOpenProject={(id) => {
               setActiveProjectId(id)
               setActiveScreen('project-edit')

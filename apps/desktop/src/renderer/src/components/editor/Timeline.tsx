@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
+import { useEffect, useState, useMemo, useRef, ReactNode } from 'react'
 import type { ProjectDetail, RoughCutResponse, VideoAsset } from '@renderer/types/api'
 import { api } from '@renderer/lib/api'
 
@@ -18,7 +18,7 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-export function Timeline({ project, activeVideoId, currentTime, duration, onSeek, onSelectVideo }: TimelineProps) {
+export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelectVideo }: TimelineProps) {
   const [roughCuts, setRoughCuts] = useState<Record<string, RoughCutResponse>>({})
   const [zoomLevel, setZoomLevel] = useState(1.0)
   const trackContainerRef = useRef<HTMLDivElement>(null)
@@ -151,7 +151,7 @@ export function Timeline({ project, activeVideoId, currentTime, duration, onSeek
     if (basePixelsPerSec * zoomLevel < 1) interval = 60
     if (basePixelsPerSec * zoomLevel < 0.1) interval = 300
 
-    const ticks = []
+    const ticks: ReactNode[] = []
     const numTicks = Math.floor(totalDuration / interval)
     for (let i = 0; i <= numTicks; i++) {
         const time = i * interval

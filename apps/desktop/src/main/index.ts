@@ -1,11 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, net as electronNet } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
 import { spawn, ChildProcess } from 'child_process'
 import http from 'http'
 import net from 'net'
 import fs from 'fs'
 import path from 'path'
 import { join } from 'path'
-import { pathToFileURL } from 'url'
+
 
 const backendHost = '127.0.0.1'
 const preferredBackendPort = Number.parseInt(process.env.BACKEND_PORT ?? '18765', 10)
@@ -296,6 +296,20 @@ function createWindow(backendUrl: string, splash: BrowserWindow): void {
 
 let currentBackendUrl = ''
 
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'zensho-media',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      bypassCSP: true,
+      stream: true,
+      corsEnabled: true
+    }
+  }
+])
+
 app.whenReady().then(async () => {
   // 1. Show splash screen immediately — no awaits before this.
   const splash = createSplash()
@@ -305,16 +319,13 @@ app.whenReady().then(async () => {
   currentBackendUrl = `http://${backendHost}:${port}`
 
   // Register protocol for local media
-  protocol.handle('zensho-media', (request) => {
-    // request.url is something like "zensho-media:///Users/suraj/my_video.mp4" (Unix)
-    // or "zensho-media://C:/Users/suraj/my_video.mp4" (Windows)
+  protocol.registerFileProtocol('zensho-media', (request, callback) => {
     let filePath = request.url.slice('zensho-media://'.length)
     if (process.platform === 'win32' && filePath.startsWith('/')) {
       filePath = filePath.slice(1) // remove leading slash on Windows
     }
-    // ensure decoded URI components (spaces in filename etc)
     filePath = decodeURIComponent(filePath)
-    return electronNet.fetch(pathToFileURL(filePath).href)
+    callback({ path: filePath })
   })
 
   // Register IPC handler for file selection

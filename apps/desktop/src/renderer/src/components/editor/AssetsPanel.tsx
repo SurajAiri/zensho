@@ -28,6 +28,99 @@ function formatStatus(status: string): string {
 
 export function AssetsPanel({ project, projectStatus, activeVideoId, onSelectVideo, onProjectUpdated }: AssetsPanelProps) {
   const [isProcessing, setIsProcessing] = useState(false)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault()
+    if (e.dataTransfer.types.includes('Files')) {
+      setIsDraggingFile(true)
+    }
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    if (e.dataTransfer.types.includes('Files')) {
+      setIsDraggingFile(true)
+    }
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (
+      e.clientX <= rect.left ||
+      e.clientX >= rect.right ||
+      e.clientY <= rect.top ||
+      e.clientY >= rect.bottom
+    ) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDraggingFile(false)
+
+    if (e.dataTransfer.types.includes('Files')) {
+      const paths: string[] = []
+      for (let i = 0; i < e.dataTransfer.files.length; i++) {
+         const file = e.dataTransfer.files[i]
+         const filePath = window.desktopApi.getPathForFile(file)
+         if (filePath) {
+           paths.push(filePath)
+         }
+      }
+
+      if (paths.length > 0) {
+        try {
+          // Add them sequentially
+          for (const path of paths) {
+            await api.addVideo(project.id, { path })
+          }
+          toast.success(`Added ${paths.length} video(s)`)
+          onProjectUpdated()
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : 'Failed to add video')
+        }
+      } else if (e.dataTransfer.files.length > 0) {
+        toast.error('Could not determine file paths. Please use "Add Video" button.')
+      }
+    }
+  }
+
+  const handleCardDragStart = (e: React.DragEvent, index: number) => {
+    e.dataTransfer.setData('sourceIndex', index.toString())
+    e.dataTransfer.effectAllowed = 'move'
+    setDraggedItemIndex(index)
+  }
+
+  const handleCardDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedItemIndex !== null && draggedItemIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleCardDrop = async (e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault()
+    e.stopPropagation() // Prevent bubbling up to the file drop handler
+    setDragOverIndex(null)
+    setDraggedItemIndex(null)
+
+    const sourceIndexStr = e.dataTransfer.getData('sourceIndex')
+    if (!sourceIndexStr) return // Might be a file
+    
+    const sourceIndex = parseInt(sourceIndexStr, 10)
+    if (isNaN(sourceIndex) || sourceIndex === dropIndex) return
+
+    const newOrder = [...project.video_orders]
+    const [movedItem] = newOrder.splice(sourceIndex, 1)
+    newOrder.splice(dropIndex, 0, movedItem)
+    
+    await updateOrder(newOrder)
+  }
 
   const handleAddVideo = async () => {
     try {
@@ -101,7 +194,15 @@ export function AssetsPanel({ project, projectStatus, activeVideoId, onSelectVid
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto overflow-x-hidden p-6">
+    <div 
+      className={`flex h-full w-full flex-col overflow-y-auto overflow-x-hidden p-6 transition-colors ${
+        isDraggingFile ? 'bg-brand-medium/5 border-2 border-dashed border-brand-medium/50' : ''
+      }`}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <div className="mb-6 flex items-center justify-between">
          <h2 className="text-xl font-bold text-content">Project Assets</h2>
          <div className="flex gap-2">
@@ -138,12 +239,19 @@ export function AssetsPanel({ project, projectStatus, activeVideoId, onSelectVid
               return (
                  <div 
                    key={videoId} 
+                   draggable
+                   onDragStart={(e) => handleCardDragStart(e, index)}
+                   onDragOver={(e) => handleCardDragOver(e, index)}
+                   onDrop={(e) => handleCardDrop(e, index)}
+                   onDragEnd={() => { setDragOverIndex(null); setDraggedItemIndex(null); }}
                    onClick={() => onSelectVideo(videoId)}
-                   className={`group relative flex items-center gap-4 rounded-2xl border p-3 transition-colors cursor-pointer ${
-                      isActive 
+                   className={`group relative flex items-center gap-4 rounded-2xl border p-3 transition-all cursor-pointer ${
+                      dragOverIndex === index ? 'border-brand-medium border-2 scale-[1.02]' : ''
+                   } ${
+                      isActive && dragOverIndex !== index
                         ? 'bg-elevated/50 border-brand-medium shadow-panel' 
                         : 'bg-surface/40 hover:bg-surface border-white/5 hover:border-white/10'
-                   }`}
+                   } ${draggedItemIndex === index ? 'opacity-50 scale-95' : ''}`}
                  >
                     {/* Order Controls */}
                     <div className="flex flex-col gap-1 px-1">

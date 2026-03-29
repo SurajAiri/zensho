@@ -5,6 +5,7 @@ interface DesktopApi {
   backendUrl: string
   selectVideoFiles: () => Promise<string[]>
   getVideoFileUrl: (path: string) => string
+  getPathForFile: (file: File) => string
 }
 
 declare global {

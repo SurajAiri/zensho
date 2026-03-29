@@ -1,4 +1,4 @@
-import { contextBridge } from 'electron'
+import { contextBridge, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
 // Extend the Window interface so the renderer gets full type safety
@@ -7,6 +7,7 @@ export interface DesktopApi {
   backendUrl: string
   selectVideoFiles: () => Promise<string[]>
   getVideoFileUrl: (path: string) => string
+  getPathForFile: (file: File) => string
 }
 
 declare global {
@@ -30,7 +31,8 @@ contextBridge.exposeInMainWorld('desktopApi', {
   platform: process.platform,
   backendUrl: resolveBackendUrl(),
   selectVideoFiles: () => electronAPI.ipcRenderer.invoke('dialog:selectVideoFiles'),
-  getVideoFileUrl: (path: string) => `zensho-media://${path}`
+  getVideoFileUrl: (path: string) => `zensho-media://${path}`,
+  getPathForFile: (file: File) => webUtils.getPathForFile(file)
 } satisfies DesktopApi)
 
 contextBridge.exposeInMainWorld('electron', electronAPI)

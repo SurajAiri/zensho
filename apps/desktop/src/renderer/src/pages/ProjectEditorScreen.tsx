@@ -35,9 +35,13 @@ export function ProjectEditorScreen({
     try {
       const data = await api.getProject(projectId)
       setProject(data)
-      if (data.video_orders.length > 0 && !activeVideoId) {
-        setActiveVideoId(data.video_orders[0])
-      }
+      setProject(data)
+      setActiveVideoId((prev) => {
+         if (!prev || !data.video_orders.includes(prev)) {
+            return data.video_orders.length > 0 ? data.video_orders[0] : null
+         }
+         return prev
+      })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to load project')
       onBackToProjects()
@@ -61,9 +65,12 @@ export function ProjectEditorScreen({
           setProjectStatus(statusData)
           
           // If we have an active video that was removed, change it
-          if (activeVideoId && !statusData.videos.some(v => v.video_id === activeVideoId)) {
-             setActiveVideoId(statusData.videos[0]?.video_id ?? null)
-          }
+          setActiveVideoId((prev) => {
+             if (prev && !statusData.videos.some(v => v.video_id === prev)) {
+                return statusData.videos.length > 0 ? statusData.videos[0].video_id : null
+             }
+             return prev
+          })
 
           // If things are processing, we might want to refresh the main project data
           // occasionally if status changed from processing to completed.
@@ -192,7 +199,7 @@ export function ProjectEditorScreen({
              {(activeStep === 'edit' || (activeStep === 'assets' && activeVideoId)) && (
                <div className="flex flex-col w-full md:w-[400px] lg:w-[480px] shrink-0 bg-surface/30">
                   <div className="p-4 flex-1">
-                    {activeVideoId ? (
+                    {activeVideoId && project.videos[activeVideoId] ? (
                        <VideoPlayer 
                           ref={playerRef}
                           video={project.videos[activeVideoId]} 
@@ -210,7 +217,7 @@ export function ProjectEditorScreen({
           </div>
 
           {/* Bottom Bar: Timeline */}
-          {(activeStep === 'edit' || activeStep === 'assets') && project.video_orders.length > 0 && activeVideoId && (
+          {(activeStep === 'edit' || activeStep === 'assets') && project.video_orders.length > 0 && activeVideoId && project.videos[activeVideoId] && (
             <Timeline 
               project={project} 
               activeVideoId={activeVideoId} 

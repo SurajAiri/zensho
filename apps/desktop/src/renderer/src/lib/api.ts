@@ -63,10 +63,7 @@ export const api = {
   processProject: (projectId: string): Promise<{ message: string }> =>
     request(`/api/projects/${projectId}/process`, { method: 'POST' }),
 
-  addVideo: (
-    projectId: string,
-    payload: { path: string; order?: number }
-  ): Promise<VideoAsset> =>
+  addVideo: (projectId: string, payload: { path: string; order?: number }): Promise<VideoAsset> =>
     request(`/api/projects/${projectId}/videos`, {
       method: 'POST',
       body: JSON.stringify(payload)

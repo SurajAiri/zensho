@@ -31,6 +31,7 @@ export function ProjectEditorScreen({
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [pendingSeek, setPendingSeek] = useState<number | null>(null)
 
   // Load project logic
   const loadProject = async (): Promise<void> => {
@@ -115,9 +116,14 @@ export function ProjectEditorScreen({
     setActiveVideoId(videoId)
   }
 
-  const handleSeek = (time: number): void => {
-    if (playerRef.current) {
-      playerRef.current.seek(time)
+  const handleSeek = (time: number, videoId?: string): void => {
+    if (videoId && videoId !== activeVideoId) {
+      setActiveVideoId(videoId)
+      setPendingSeek(time)
+    } else {
+      if (playerRef.current) {
+        playerRef.current.seek(time)
+      }
     }
   }
 
@@ -276,6 +282,8 @@ export function ProjectEditorScreen({
                             video={project.videos[activeVideoId]}
                             onTimeUpdate={setCurrentTime}
                             onDurationChange={setDuration}
+                            pendingSeek={pendingSeek}
+                            onPendingSeekComplete={() => setPendingSeek(null)}
                           />
                         ) : (
                           <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-surface/50 border border-white/5 text-sm text-content-muted">
@@ -308,6 +316,7 @@ export function ProjectEditorScreen({
                       currentTime={currentTime}
                       duration={duration}
                       onSeek={handleSeek}
+                      onSelectVideo={handleVideoSelect}
                     />
                   </Panel>
                 </>

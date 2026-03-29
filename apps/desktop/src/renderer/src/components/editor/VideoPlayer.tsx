@@ -14,6 +14,8 @@ type VideoPlayerProps = {
   video: VideoAsset
   onTimeUpdate?: (time: number) => void
   onDurationChange?: (duration: number) => void
+  pendingSeek?: number | null
+  onPendingSeekComplete?: () => void
 }
 
 function formatTime(seconds: number): string {
@@ -24,7 +26,7 @@ function formatTime(seconds: number): string {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
-  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange }, ref) => {
+  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange, pendingSeek, onPendingSeekComplete }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null)
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
@@ -54,6 +56,21 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         videoRef.current.load() // Force reload
       }
     }, [video.id, video.path])
+
+    // Handle cross-video pending seeks
+    useEffect(() => {
+      if (
+        pendingSeek !== undefined &&
+        pendingSeek !== null &&
+        videoRef.current &&
+        videoRef.current.readyState >= 1
+      ) {
+        videoRef.current.currentTime = pendingSeek
+        setCurrentTime(pendingSeek)
+        onTimeUpdate?.(pendingSeek)
+        onPendingSeekComplete?.()
+      }
+    }, [pendingSeek, onPendingSeekComplete, onTimeUpdate])
 
     // Load segment data for the progress bar
     useEffect(() => {
@@ -99,6 +116,14 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         const d = videoRef.current.duration || video.duration || 0
         setDuration(d)
         onDurationChange?.(d)
+
+        // Try to consume pending seek if available when metadata loads
+        if (pendingSeek !== undefined && pendingSeek !== null) {
+          videoRef.current.currentTime = pendingSeek
+          setCurrentTime(pendingSeek)
+          onTimeUpdate?.(pendingSeek)
+          onPendingSeekComplete?.()
+        }
       }
     }
 

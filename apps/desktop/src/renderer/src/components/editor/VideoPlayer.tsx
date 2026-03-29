@@ -1,5 +1,6 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import type { VideoAsset } from '@renderer/types/api'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, useMemo } from 'react'
+import type { ProjectDetail, RoughCutResponse, VideoAsset } from '@renderer/types/api'
+import { api } from '@renderer/lib/api'
 
 export type VideoPlayerRef = {
   seek: (time: number) => void
@@ -8,6 +9,8 @@ export type VideoPlayerRef = {
 }
 
 type VideoPlayerProps = {
+  project?: ProjectDetail
+  activeVideoId?: string | null
   video: VideoAsset
   onTimeUpdate?: (time: number) => void
   onDurationChange?: (duration: number) => void
@@ -21,12 +24,13 @@ function formatTime(seconds: number): string {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
-  ({ video, onTimeUpdate, onDurationChange }, ref) => {
+  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null)
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
     const [duration, setDuration] = useState(0)
     const [volume, setVolume] = useState(1)
+    const [roughCutReq, setRoughCutReq] = useState<RoughCutResponse | null>(null)
 
     useImperativeHandle(ref, () => ({
       seek: (time: number) => {
@@ -47,9 +51,40 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       if (videoRef.current) {
         setIsPlaying(false)
         setCurrentTime(0)
-        videoRef.current.load() // Force reload 
+        videoRef.current.load() // Force reload
       }
     }, [video.id, video.path])
+
+    // Load segment data for the progress bar
+    useEffect(() => {
+      if (!project || !activeVideoId) return
+      let isMounted = true
+      const loadRC = async () => {
+        try {
+          const rc = await api.getRoughCut(project.id, activeVideoId)
+          if (isMounted) setRoughCutReq(rc)
+        } catch {
+          if (isMounted) setRoughCutReq(null)
+        }
+      }
+      void loadRC()
+      return () => {
+        isMounted = false
+      }
+    }, [project?.id, activeVideoId, project?.videos])
+
+    // Calculate segment layout
+    const segments = useMemo(() => {
+      if (!roughCutReq || !duration) return []
+      return roughCutReq.rough_cut.segments.map((seg) => {
+        const left = `${(seg.start / duration) * 100}%`
+        const w = `${((seg.end - seg.start) / duration) * 100}%`
+        let bg = 'bg-surface/50' // silence
+        if (seg.status === 'valid') bg = 'bg-success/80'
+        if (seg.status === 'invalid') bg = 'bg-danger/80'
+        return { ...seg, left, width: w, bg }
+      })
+    }, [roughCutReq, duration])
 
     const handleTimeUpdate = () => {
       if (videoRef.current) {
@@ -124,13 +159,39 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
               onChange={handleSeekChange}
               className="absolute z-20 m-0 h-full w-full appearance-none bg-transparent opacity-0 cursor-pointer"
             />
-            {/* Visual background track */}
-            <div className="absolute h-1.5 w-full rounded-full bg-base/50 transition-all group-hover:h-2" />
-            {/* Filled track */}
+            {/* Visual background track (with segments) */}
+            <div className="absolute h-1.5 w-full rounded-full bg-base/50 transition-all group-hover:h-2 overflow-hidden shadow-inner flex">
+              {segments.length > 0 ? (
+                segments.map((seg, i) => (
+                  <div
+                    key={i}
+                    className={`absolute top-0 bottom-0 border-r border-base/20 ${seg.bg}`}
+                    style={{ left: seg.left, width: seg.width }}
+                  />
+                ))
+              ) : (
+                <div className="h-full w-full bg-base/50" />
+              )}
+            </div>
+            {/* Playhead thumb without changing color of filled track */}
             <div
-              className="absolute h-1.5 rounded-full bg-brand-light transition-all group-hover:h-2"
-              style={{ width: `${(currentTime / (duration || 1)) * 100}%` }}
-            />
+              className="absolute h-1.5 rounded-full bg-brand-light transition-all group-hover:h-2 drop-shadow-md z-10"
+              style={{ width: `${(currentTime / (duration || 1)) * 100}%`, backgroundColor: segments.length ? 'transparent' : '' }}
+            >
+              {/* Playhead circle explicitly rendered at the end */}
+              <div className={`absolute right-0 top-1/2 -mt-1.5 h-3 w-3 translate-x-1/2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] transition-opacity ${segments.length ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
+              {segments.length === 0 && (
+                <div className="absolute inset-0 rounded-full bg-brand-light" />
+              )}
+            </div>
+            
+            {/* Independent time-marker on top of segments if segments exist */}
+            {segments.length > 0 && duration > 0 && (
+              <div 
+                className="absolute top-0 bottom-0 z-10 w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)] transition-none pointer-events-none"
+                style={{ left: `${(currentTime / duration) * 100}%` }}
+              />
+            )}
           </div>
 
           <div className="mt-3 flex items-center justify-between">
@@ -140,20 +201,35 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors focus:outline-none"
               >
                 {isPlaying ? (
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg>
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 4h4v16H6zm8 0h4v16h-4z" />
+                  </svg>
                 ) : (
-                  <svg className="h-4 w-4 ml-1" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  <svg className="h-4 w-4 ml-1" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
                 )}
               </button>
 
               <div className="text-xs font-mono font-medium text-white tracking-widest">
-                {formatTime(currentTime)} <span className="text-content-muted">/</span> {formatTime(duration)}
+                {formatTime(currentTime)} <span className="text-content-muted">/</span>{' '}
+                {formatTime(duration)}
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <svg className="h-4 w-4 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <svg
+                className="h-4 w-4 text-content-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                />
               </svg>
               <input
                 type="range"

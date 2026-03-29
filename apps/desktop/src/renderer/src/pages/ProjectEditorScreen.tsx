@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
+import { Panel, Group, Separator } from 'react-resizable-panels'
 
 import { api } from '@renderer/lib/api'
 import type { ProjectDetail, ProjectStatusResponse } from '@renderer/types/api'
@@ -38,16 +39,16 @@ export function ProjectEditorScreen({
       setProject(data)
 
       // Automatically determine if we need to poll
-      const hasProcessing = Object.values(data.videos).some(v => 
-        v.status !== 'completed' && v.status !== 'failed'
+      const hasProcessing = Object.values(data.videos).some(
+        (v) => v.status !== 'completed' && v.status !== 'failed'
       )
       setIsServerProcessing(hasProcessing)
 
       setActiveVideoId((prev) => {
-         if (!prev || !data.video_orders.includes(prev)) {
-            return data.video_orders.length > 0 ? data.video_orders[0] : null
-         }
-         return prev
+        if (!prev || !data.video_orders.includes(prev)) {
+          return data.video_orders.length > 0 ? data.video_orders[0] : null
+        }
+        return prev
       })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to load project')
@@ -75,29 +76,29 @@ export function ProjectEditorScreen({
         const statusData = await api.getProjectStatus(projectId)
         if (active) {
           setProjectStatus(statusData)
-          
+
           // If we have an active video that was removed, change it
           setActiveVideoId((prev) => {
-             if (prev && !statusData.videos.some(v => v.video_id === prev)) {
-                return statusData.videos.length > 0 ? statusData.videos[0].video_id : null
-             }
-             return prev
+            if (prev && !statusData.videos.some((v) => v.video_id === prev)) {
+              return statusData.videos.length > 0 ? statusData.videos[0].video_id : null
+            }
+            return prev
           })
 
-          const stillProcessing = statusData.videos.some(v => 
-            v.status !== 'completed' && v.status !== 'failed' && v.status !== 'ready'
+          const stillProcessing = statusData.videos.some(
+            (v) => v.status !== 'completed' && v.status !== 'failed' && v.status !== 'ready'
           )
-          
+
           if (stillProcessing) {
-             timer = window.setTimeout(poll, 2000)
+            timer = window.setTimeout(poll, 2000)
           } else {
-             setIsServerProcessing(false) // stop polling 
-             void loadProject() // Final data refresh to catch completed statuses!
+            setIsServerProcessing(false) // stop polling
+            void loadProject() // Final data refresh to catch completed statuses!
           }
         }
       } catch {
         if (active) {
-           timer = window.setTimeout(poll, 5000) // Fallback backoff
+          timer = window.setTimeout(poll, 5000) // Fallback backoff
         }
       }
     }
@@ -138,7 +139,11 @@ export function ProjectEditorScreen({
           title="Back to Projects"
         >
           <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-            <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+            <path
+              fillRule="evenodd"
+              d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+              clipRule="evenodd"
+            />
           </svg>
         </button>
         <div className="ml-4 truncate">
@@ -155,8 +160,18 @@ export function ProjectEditorScreen({
               onClick={() => setActiveStep('assets')}
               label="Assets"
             >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                />
               </svg>
             </NavIcon>
 
@@ -165,9 +180,23 @@ export function ProjectEditorScreen({
               onClick={() => setActiveStep('edit')}
               label="Edit"
             >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
               </svg>
             </NavIcon>
 
@@ -176,8 +205,18 @@ export function ProjectEditorScreen({
               onClick={() => setActiveStep('export')}
               label="Export"
             >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                />
               </svg>
             </NavIcon>
           </nav>
@@ -185,83 +224,110 @@ export function ProjectEditorScreen({
 
         {/* Center Content Area */}
         <main className="flex flex-1 flex-col overflow-hidden bg-base relative">
-          <div className="flex flex-1 overflow-hidden">
-             {/* Dynamic Panel based on Step */}
-             <div className={`flex flex-1 overflow-hidden ${activeStep === 'edit' ? 'max-w-2xl border-r border-white/5' : ''}`}>
-                {activeStep === 'assets' && (
-                  <AssetsPanel 
-                    project={project} 
-                    projectStatus={projectStatus} 
-                    onProjectUpdated={loadProject}
-                    activeVideoId={activeVideoId}
-                    onSelectVideo={handleVideoSelect}
-                  />
-                )}
-                {activeStep === 'edit' && (
-                  <EditingPanel 
-                    project={project} 
-                    activeVideoId={activeVideoId}
-                    onSeek={handleSeek}
-                    onProjectUpdated={loadProject}
-                  />
-                )}
-                {activeStep === 'export' && (
-                  <div className="flex flex-1 items-center justify-center text-content-muted">
-                    Export component coming soon
-                  </div>
-                )}
-             </div>
+          <Group orientation="vertical">
+            {/* Top Area */}
+            <Panel defaultSize={80} minSize={50} className="flex flex-col">
+              <Group orientation="horizontal">
+                {/* Dynamic Content Panel */}
+                <Panel defaultSize={60} minSize={30} className="flex flex-col relative z-0">
+                  {activeStep === 'assets' && (
+                    <AssetsPanel
+                      project={project}
+                      projectStatus={projectStatus}
+                      onProjectUpdated={loadProject}
+                      activeVideoId={activeVideoId}
+                      onSelectVideo={handleVideoSelect}
+                    />
+                  )}
+                  {activeStep === 'edit' && (
+                    <EditingPanel
+                      project={project}
+                      activeVideoId={activeVideoId}
+                      onSeek={handleSeek}
+                      onProjectUpdated={loadProject}
+                    />
+                  )}
+                  {activeStep === 'export' && (
+                    <div className="flex flex-1 items-center justify-center text-content-muted">
+                      Export component coming soon
+                    </div>
+                  )}
+                </Panel>
 
-             {/* Right Panel (Video Player is sticky to the right in Edit mode) */}
-             {(activeStep === 'edit' || (activeStep === 'assets' && activeVideoId)) && (
-               <div className="flex flex-col w-full md:w-[400px] lg:w-[480px] shrink-0 bg-surface/30">
-                  <div className="p-4 flex-1">
-                    {activeVideoId && project.videos[activeVideoId] ? (
-                       <VideoPlayer 
-                          ref={playerRef}
-                          video={project.videos[activeVideoId]} 
-                          onTimeUpdate={setCurrentTime}
-                          onDurationChange={setDuration}
-                       />
-                    ) : (
-                      <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-surface/50 border border-white/5 text-sm text-content-muted">
-                        No video selected
+                {/* Right Panel (Video Player) */}
+                {(activeStep === 'edit' || (activeStep === 'assets' && activeVideoId)) && (
+                  <>
+                    <Separator className="relative flex w-[2px] items-center justify-center bg-white/5 transition-colors hover:bg-brand-light active:bg-brand-medium z-20 before:absolute before:inset-y-0 before:-inset-x-2 before:z-10" />
+                    <Panel defaultSize={40} minSize={20} className="flex flex-col shrink-0 bg-surface/30 relative z-0">
+                      <div className="p-4 flex-1 h-full">
+                        {activeVideoId && project.videos[activeVideoId] ? (
+                          <VideoPlayer
+                            ref={playerRef}
+                            project={project}
+                            activeVideoId={activeVideoId}
+                            video={project.videos[activeVideoId]}
+                            onTimeUpdate={setCurrentTime}
+                            onDurationChange={setDuration}
+                          />
+                        ) : (
+                          <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-surface/50 border border-white/5 text-sm text-content-muted">
+                            No video selected
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-               </div>
-             )}
-          </div>
+                    </Panel>
+                  </>
+                )}
+              </Group>
+            </Panel>
 
-          {/* Bottom Bar: Timeline */}
-          {(activeStep === 'edit' || activeStep === 'assets') && project.video_orders.length > 0 && activeVideoId && project.videos[activeVideoId] && (
-            <Timeline 
-              project={project} 
-              activeVideoId={activeVideoId} 
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={handleSeek}
-            />
-          )}
-
+            {/* Bottom Bar: Timeline */}
+            {(activeStep === 'edit' || activeStep === 'assets') &&
+              project.video_orders.length > 0 &&
+              activeVideoId &&
+              project.videos[activeVideoId] && (
+                <>
+                  <Separator className="relative flex h-[2px] w-full items-center justify-center bg-white/5 transition-colors hover:bg-brand-light active:bg-brand-medium z-20 before:absolute before:inset-x-0 before:-inset-y-2 before:z-10" />
+                  <Panel defaultSize={20} minSize={10} maxSize={50} className="flex flex-col relative z-0">
+                    <Timeline
+                      project={project}
+                      activeVideoId={activeVideoId}
+                      currentTime={currentTime}
+                      duration={duration}
+                      onSeek={handleSeek}
+                    />
+                  </Panel>
+                </>
+              )}
+          </Group>
         </main>
       </div>
     </div>
   )
 }
 
-function NavIcon({ active, onClick, children, label }: { active: boolean, onClick: () => void, children: React.ReactNode, label: string }) {
+function NavIcon({
+  active,
+  onClick,
+  children,
+  label
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+  label: string
+}) {
   return (
     <button
       onClick={onClick}
       className={`group relative flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 ${
-        active 
-          ? 'bg-brand-medium text-white shadow-glow' 
+        active
+          ? 'bg-brand-medium text-white shadow-glow'
           : 'text-content-muted hover:bg-white/10 hover:text-content'
       }`}
     >
       {children}
-      
+
       {/* Tooltip */}
       <div className="pointer-events-none absolute left-full ml-3 opacity-0 transition-opacity group-hover:opacity-100">
         <div className="rounded-md bg-surface px-2 py-1 text-xs font-medium text-content shadow-panel border border-white/10 whitespace-nowrap">

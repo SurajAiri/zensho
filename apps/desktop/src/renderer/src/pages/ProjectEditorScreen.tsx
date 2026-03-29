@@ -226,7 +226,7 @@ export function ProjectEditorScreen({
         <main className="flex flex-1 flex-col overflow-hidden bg-base relative">
           <Group orientation="vertical">
             {/* Top Area */}
-            <Panel defaultSize={80} minSize={50} className="flex flex-col">
+            <Panel defaultSize={80} minSize={30} className="flex flex-col">
               <Group orientation="horizontal">
                 {/* Dynamic Content Panel */}
                 <Panel defaultSize={60} minSize={30} className="flex flex-col relative z-0">
@@ -237,6 +237,10 @@ export function ProjectEditorScreen({
                       onProjectUpdated={loadProject}
                       activeVideoId={activeVideoId}
                       onSelectVideo={handleVideoSelect}
+                      onNavigateToEdit={(videoId) => {
+                        handleVideoSelect(videoId)
+                        setActiveStep('edit')
+                      }}
                     />
                   )}
                   {activeStep === 'edit' && (
@@ -258,7 +262,11 @@ export function ProjectEditorScreen({
                 {(activeStep === 'edit' || (activeStep === 'assets' && activeVideoId)) && (
                   <>
                     <Separator className="relative flex w-[2px] items-center justify-center bg-white/5 transition-colors hover:bg-brand-light active:bg-brand-medium z-20 before:absolute before:inset-y-0 before:-inset-x-2 before:z-10" />
-                    <Panel defaultSize={40} minSize={20} className="flex flex-col shrink-0 bg-surface/30 relative z-0">
+                    <Panel
+                      defaultSize={40}
+                      minSize={20}
+                      className="flex flex-col shrink-0 bg-surface/30 relative z-0"
+                    >
                       <div className="p-4 flex-1 h-full">
                         {activeVideoId && project.videos[activeVideoId] ? (
                           <VideoPlayer
@@ -288,7 +296,12 @@ export function ProjectEditorScreen({
               project.videos[activeVideoId] && (
                 <>
                   <Separator className="relative flex h-[2px] w-full items-center justify-center bg-white/5 transition-colors hover:bg-brand-light active:bg-brand-medium z-20 before:absolute before:inset-x-0 before:-inset-y-2 before:z-10" />
-                  <Panel defaultSize={20} minSize={10} maxSize={50} className="flex flex-col relative z-0">
+                  <Panel
+                    defaultSize={20}
+                    minSize={10}
+                    // maxSize={70}
+                    className="flex flex-col relative z-0"
+                  >
                     <Timeline
                       project={project}
                       activeVideoId={activeVideoId}

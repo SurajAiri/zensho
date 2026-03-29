@@ -54,17 +54,23 @@ export function Timeline({ project, activeVideoId, currentTime, duration, onSeek
   }
 
   return (
-    <div className="flex h-[120px] shrink-0 flex-col border-t border-white/10 bg-base p-4 z-20">
-      <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-content-muted">
+    <div className="flex h-full w-full flex-col border-t border-white/10 bg-base z-20 overflow-hidden">
+      {/* Timeline Header */}
+      <div className="flex shrink-0 items-center justify-between p-4 pb-2 text-[11px] font-bold uppercase tracking-wider text-content-muted border-b border-white/5">
         <span>Timeline</span>
         <span>{activeVideoId ? project.videos[activeVideoId]?.name : ''}</span>
       </div>
 
-      <div
-        ref={timelineRef}
-        className="relative mt-2 h-10 w-full cursor-pointer rounded-md bg-surface border border-white/5 overflow-hidden shadow-inner"
-        onClick={handleTimelineClick}
-      >
+      {/* Tracks Container */}
+      <div className="flex-1 overflow-y-auto px-4 py-2">
+        {/* Main Video Track */}
+        <div className="mb-2 flex flex-col gap-1">
+          <div className="text-[10px] text-content-muted/70 font-medium">Video Track</div>
+          <div
+            ref={timelineRef}
+            className="relative h-[48px] w-full shrink-0 cursor-pointer rounded-md bg-surface border border-white/5 overflow-hidden shadow-inner flex flex-col justify-end"
+            onClick={handleTimelineClick}
+          >
         {/* Background Grid Pattern (optional, using css-in-js gradient for simple tick marks) */}
         <div
           className="absolute inset-0 opacity-10"
@@ -103,6 +109,8 @@ export function Timeline({ project, activeVideoId, currentTime, duration, onSeek
             <div className="absolute -top-[6px] -left-[4.5px] w-0 h-0 border-l-[5.5px] border-r-[5.5px] border-t-[8px] border-l-transparent border-r-transparent border-t-brand-light" />
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   )

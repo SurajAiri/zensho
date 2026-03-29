@@ -9,6 +9,7 @@ type AssetsPanelProps = {
   projectStatus: ProjectStatusResponse | null
   activeVideoId: string | null
   onSelectVideo: (videoId: string) => void
+  onNavigateToEdit?: (videoId: string) => void
   onProjectUpdated: () => void
 }
 
@@ -31,6 +32,7 @@ export function AssetsPanel({
   projectStatus,
   activeVideoId,
   onSelectVideo,
+  onNavigateToEdit,
   onProjectUpdated
 }: AssetsPanelProps) {
   const [isProcessing, setIsProcessing] = useState(false)
@@ -285,6 +287,10 @@ export function AssetsPanel({
                   setDraggedItemIndex(null)
                 }}
                 onClick={() => onSelectVideo(videoId)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  onNavigateToEdit?.(videoId)
+                }}
                 className={`group relative flex items-center gap-4 rounded-2xl border p-3 transition-all cursor-pointer ${
                   dragOverIndex === index ? 'border-brand-medium border-2 scale-[1.02]' : ''
                 } ${

@@ -5,7 +5,7 @@ import net from 'net'
 import fs from 'fs'
 import path from 'path'
 import { join } from 'path'
-
+import icon from '../../resources/icon.png?asset'
 
 const backendHost = '127.0.0.1'
 const preferredBackendPort = Number.parseInt(process.env.BACKEND_PORT ?? '18765', 10)
@@ -266,6 +266,7 @@ function createWindow(backendUrl: string, splash: BrowserWindow): void {
     minWidth: 760,
     minHeight: 520,
     backgroundColor: '#1b1b1f',
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       additionalArguments: [`--zensho-backend-url=${backendUrl}`],

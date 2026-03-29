@@ -65,6 +65,7 @@ extraResources:
       - '**/*'
 
 mac:
+  icon: build/icon.png
   target:
     - target: dmg
       arch:
@@ -75,6 +76,7 @@ mac:
   hardenedRuntime: true
 
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch:

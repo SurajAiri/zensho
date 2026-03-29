@@ -60,13 +60,13 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
     try {
       const updatedSegment = await api.updateSegment(project.id, activeVideoId, idx, updates)
       
-      // Optimistic update locally to prevent jumpiness
+      // Optimistic update locally
       setRoughCutReq(prev => {
         if (!prev) return prev
         const newSegments = [...prev.rough_cut.segments]
         newSegments[idx] = updatedSegment
         return {
-          source: 'human', // we know it's human now
+          source: 'human',
           rough_cut: {
             ...prev.rough_cut,
             segments: newSegments,
@@ -78,6 +78,151 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
       onProjectUpdated() // Refresh project in background
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update segment')
+    }
+  }
+
+  const handleEditWordText = async (segmentIdx: number, wordIdx: number, newText: string) => {
+    if (!activeVideoId || !roughCutReq) return
+    const segment = roughCutReq.rough_cut.segments[segmentIdx]
+    if (!segment || segment.status === 'silence') return
+
+    const tokens = segment.text.split(' ')
+    if (wordIdx < 0 || wordIdx >= tokens.length) return
+    
+    // Only proceed if actually changed
+    if (tokens[wordIdx] === newText) return
+
+    tokens[wordIdx] = newText
+    const newSegmentText = tokens.join(' ')
+
+    try {
+      // Optimistic update
+      setRoughCutReq(prev => {
+        if (!prev) return prev
+        const newSegments = [...prev.rough_cut.segments]
+        newSegments[segmentIdx] = { ...newSegments[segmentIdx], text: newSegmentText }
+        return {
+          source: 'human',
+          rough_cut: {
+            ...prev.rough_cut,
+            segments: newSegments,
+            aligned: false
+          }
+        }
+      })
+
+      await api.updateSegment(project.id, activeVideoId, segmentIdx, { text: newSegmentText })
+      onProjectUpdated() // Refresh project in background
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to edit word')
+      onProjectUpdated() // Revert UI
+    }
+  }
+
+  const handleBulkWordUpdates = async (wordUpdates: { segmentIdx: number; wordIdx: number; status: CutStatus }[]) => {
+    if (!activeVideoId || wordUpdates.length === 0 || !roughCutReq) return
+
+    try {
+      const oldSegs = roughCutReq.rough_cut.segments
+
+      // 1. Map modified segments
+      const modifiedSegments: Record<number, CutStatus[]> = {}
+      for (const u of wordUpdates) {
+        if (!modifiedSegments[u.segmentIdx]) {
+          const seg = oldSegs[u.segmentIdx]
+          modifiedSegments[u.segmentIdx] = seg.text.split(' ').map(() => seg.status)
+        }
+        modifiedSegments[u.segmentIdx][u.wordIdx] = u.status
+      }
+      
+      const apiUpdates = Object.entries(modifiedSegments).map(([sIdx, statuses]) => ({
+        segment_idx: Number(sIdx),
+        word_statuses: statuses
+      }))
+
+      // Optimistic update
+      setRoughCutReq(prev => {
+        if (!prev) return prev
+        const currentSegs = prev.rough_cut.segments
+
+        // 2. Flatten conceptually
+        type FlatWord = { text: string; start: number; status: CutStatus }
+        const flat: (FlatWord | import('@renderer/types/api').RoughCutSegment)[] = []
+        
+        currentSegs.forEach((seg, sIdx) => {
+          if (seg.status === 'silence') {
+            flat.push(seg)
+            return
+          }
+          const tokens = seg.text.split(' ')
+          const statuses = modifiedSegments[sIdx] || tokens.map(() => seg.status)
+          for (let i = 0; i < tokens.length; i++) {
+            flat.push({
+              text: tokens[i],
+              start: seg.word_start_times[i] ?? seg.start,
+              status: statuses[i]
+            })
+          }
+        })
+
+        // 3. Regroup segments
+        const rebuilt: import('@renderer/types/api').RoughCutSegment[] = []
+        let buf: FlatWord[] = []
+        let currStatus: CutStatus | null = null
+
+        const flush = () => {
+          if (!buf.length || currStatus === null) return
+          rebuilt.push({
+            text: buf.map(w => w.text).join(' '),
+            start: buf[0].start,
+            end: buf[buf.length - 1].start + 0.1,
+            word_start_times: buf.map(w => w.start),
+            status: currStatus
+          })
+        }
+
+        for (const item of flat) {
+          if ('end' in item && item.status === 'silence') {
+            flush()
+            buf = []
+            rebuilt.push(item)
+            currStatus = null
+          } else {
+            const w = item as FlatWord
+            if (!buf.length) {
+              currStatus = w.status
+              buf.push(w)
+            } else if (w.status !== currStatus) {
+              flush()
+              buf = [w]
+              currStatus = w.status
+            } else {
+              buf.push(w)
+            }
+          }
+        }
+        flush()
+
+        for (let i = 0; i < rebuilt.length - 1; i++) {
+          rebuilt[i].end = rebuilt[i + 1].start
+        }
+
+        return {
+          source: 'human',
+          rough_cut: {
+            ...prev.rough_cut,
+            segments: rebuilt,
+            aligned: false
+          }
+        }
+      })
+
+      // Backend call
+      await api.bulkUpdateSegments(project.id, activeVideoId, { updates: apiUpdates })
+      onProjectUpdated() // Refresh project in background
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to mass-update words')
+      onProjectUpdated()
     }
   }
 
@@ -170,7 +315,8 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
                   <ParagraphView 
                      segments={roughCutReq.rough_cut.segments} 
                      onSeek={onSeek}
-                     onToggleStatus={(idx, newStatus) => handleUpdateSegment(idx, { status: newStatus })}
+                     onWordUpdates={handleBulkWordUpdates}
+                     onWordEdit={handleEditWordText}
                   />
                ) : (
                   <SegmentView 

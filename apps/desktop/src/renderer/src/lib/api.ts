@@ -15,10 +15,15 @@ const BASE_URL = window.desktopApi?.backendUrl ?? 'http://127.0.0.1:18765'
 
 async function parseError(response: Response): Promise<string> {
   try {
-    const data = (await response.json()) as { detail?: string; message?: string }
-    return data.detail ?? data.message ?? `Request failed with status ${response.status}`
+    const data = (await response.json()) as any;
+    if (data.detail) {
+      if (typeof data.detail === 'string') return data.detail;
+      if (Array.isArray(data.detail)) return data.detail.map((d: any) => `${d.loc?.join('.')}: ${d.msg}`).join(', ');
+      return JSON.stringify(data.detail);
+    }
+    return data.message ?? `Request failed with status ${response.status}`;
   } catch {
-    return `Request failed with status ${response.status}`
+    return `Request failed with status ${response.status}`;
   }
 }
 
@@ -110,6 +115,16 @@ export const api = {
     payload: { text?: string; status?: CutStatus }
   ): Promise<RoughCutSegment> =>
     request(`/api/projects/${projectId}/videos/${videoId}/segments/${segmentIdx}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+
+  bulkUpdateSegments: (
+    projectId: string,
+    videoId: string,
+    payload: { updates: { segment_idx: number; text?: string; status?: CutStatus; word_statuses?: CutStatus[] }[] }
+  ): Promise<{ message: string; count: number }> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/segments/bulk`, {
       method: 'PUT',
       body: JSON.stringify(payload)
     }),

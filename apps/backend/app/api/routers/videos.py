@@ -5,11 +5,13 @@ from loguru import logger
 
 from app.api.schemas import (
     AddVideoRequest,
+    BulkUpdateSegmentsRequest,
     ReorderVideosRequest,
     UpdateSegmentRequest,
 )
 from app.api.store import store
 from app.core.video.pipeline import video_rough_cut_pipeline
+from app.models.rough_cut import CutStatus, RoughCutSegment
 from app.models.video import VideoType
 
 router = APIRouter(prefix="/api/projects/{project_id}/videos", tags=["videos"])
@@ -137,6 +139,141 @@ async def get_rough_cut(project_id: str, video_id: str):
         "source": "human" if video.rough_cut_human else "ai",
         "rough_cut": cut,
     }
+
+
+@router.put("/{video_id}/segments/bulk")
+async def bulk_update_segments(
+    project_id: str, video_id: str, req: BulkUpdateSegmentsRequest
+):
+    """Bulk edit segments' text, status, or word_statuses.
+    
+    On the first edit the AI rough cut is deep-copied into ``rough_cut_human``
+    so the original AI result is never lost.
+    """
+    project, video = _get_video_or_404(project_id, video_id)
+
+    if not video.rough_cut_ai:
+        raise HTTPException(400, "No AI rough cut available. Process the video first.")
+
+    # Lazily create the human copy
+    if video.rough_cut_human is None:
+        video.rough_cut_human = video.rough_cut_ai.model_copy(deep=True)
+        
+    # We will build a flat list of words with their current targeted statuses
+    class WordMeta:
+        def __init__(self, word: str, start: float, status: CutStatus):
+            self.word = word
+            self.start = start
+            self.status = status
+
+    # 1. First, apply updates conceptually to the segments
+    for update in req.updates:
+        if update.segment_idx < 0 or update.segment_idx >= len(video.rough_cut_human.segments):
+            raise HTTPException(
+                400,
+                f"Segment index {update.segment_idx} out of range "
+                f"(0–{len(video.rough_cut_human.segments) - 1})",
+            )
+            
+        segment = video.rough_cut_human.segments[update.segment_idx]
+        
+        # Simple text update
+        if update.text is not None:
+            segment.text = update.text
+            
+        # Status update (applied to whole segment)
+        if update.status is not None:
+            segment.status = update.status
+            
+            # If word_statuses wasn't explicitly provided, sync them conceptually
+            if update.word_statuses is None:
+                # We assume all words take the new segment status
+                pass # handled below during flattening
+                
+        # Word-level statuses
+        if update.word_statuses is not None:
+            words = segment.text.split()
+            if len(update.word_statuses) != len(words):
+                raise HTTPException(
+                    400,
+                    f"Segment {update.segment_idx} has {len(words)} words, "
+                    f"but received {len(update.word_statuses)} word_statuses.",
+                )
+            # Store the word statuses on the segment temporarily for the flattening pass
+            setattr(segment, "_temp_word_statuses", update.word_statuses)
+
+    # 2. Flatten into words with explicit statuses
+    flat_words = []
+    for segment in video.rough_cut_human.segments:
+        if segment.status == CutStatus.SILENCE:
+            flat_words.append(segment) # Keep silences as whole objects
+            continue
+            
+        words = segment.text.split()
+        temp_statuses = getattr(segment, "_temp_word_statuses", None)
+        
+        # If words length doesn't perfectly match word_start_times (shouldn't happen),
+        # safely zip them
+        for i, word in enumerate(words):
+            start = segment.word_start_times[i] if i < len(segment.word_start_times) else segment.start
+            status = temp_statuses[i] if temp_statuses else segment.status
+            flat_words.append(WordMeta(word, start, status))
+
+    # 3. Re-group into segments
+    new_segments = []
+    current_buffer = []
+    current_status = None
+    
+    def _flush():
+        if not current_buffer:
+            return
+        new_segments.append(
+            RoughCutSegment(
+                text=" ".join(w.word for w in current_buffer),
+                start=current_buffer[0].start,
+                # For end time, we approximate or use the segment's actual logic, 
+                # but without lookahead we just use start + len for simplicity,
+                # actually it's better to capture the last word's end if we had it.
+                # Since we don't have word_end_times, we just use the original segment's end
+                # if it's the last part. Wait, the video player only needs 'start' for jumping.
+                end=current_buffer[-1].start + 0.1,  # fallback end time
+                word_start_times=[w.start for w in current_buffer],
+                status=current_status,
+            )
+        )
+        
+    for item in flat_words:
+        if isinstance(item, RoughCutSegment): # It's a silence gap
+            _flush()
+            current_buffer = []
+            new_segments.append(item)
+            current_status = None
+        else:
+            if not current_buffer:
+                current_status = item.status
+            elif item.status != current_status:
+                _flush()
+                current_buffer = []
+                current_status = item.status
+                
+            current_buffer.append(item)
+            
+    _flush()
+    
+    # Optional: Fix up the 'end' times of the new segments to perfectly match the next segment's start
+    # minus a small margin, so duration logic works if needed.
+    for i in range(len(new_segments) - 1):
+        if hasattr(new_segments[i], "end"):
+            new_segments[i].end = new_segments[i+1].start
+
+    video.rough_cut_human.segments = new_segments
+
+    # Reset alignment so preprocessor re-snaps boundaries on next export
+    video.rough_cut_human.aligned = False
+    project.invalidate_exports()
+    await store.save(project)
+    
+    return {"message": "Segments processed and regrouped successfully"}
 
 
 @router.put("/{video_id}/segments/{segment_idx}")

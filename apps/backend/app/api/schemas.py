@@ -27,6 +27,17 @@ class UpdateSegmentRequest(BaseModel):
     status: CutStatus | None = None
 
 
+class BulkUpdateSegmentItem(BaseModel):
+    segment_idx: int
+    text: str | None = None
+    status: CutStatus | None = None
+    word_statuses: list[CutStatus] | None = None
+
+
+class BulkUpdateSegmentsRequest(BaseModel):
+    updates: list[BulkUpdateSegmentItem]
+
+
 class ExportResponse(BaseModel):
     output_path: str | None = None
     message: str

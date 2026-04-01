@@ -437,6 +437,10 @@ export function AssetsPanel({
                     toast.info('Video is disabled.')
                     return
                   }
+                  if (statusStr !== 'completed') {
+                    toast.info('Video must be processed to edit.')
+                    return
+                  }
                   onNavigateToEdit?.(videoId)
                 }}
                 className={`group relative flex items-center gap-2 rounded-2xl border p-3 transition-all cursor-pointer ${

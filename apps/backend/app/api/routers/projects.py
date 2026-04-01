@@ -132,7 +132,7 @@ async def get_project_status(project_id: str) -> ProjectStatusResponse:
         statuses = [v.status for v in videos]
         if any(s == VideoStatus.FAILED for s in statuses):
             return ProjectStatus.FAILED.value
-        if any(s == VideoStatus.PROCESSING for s in statuses):
+        if any(s in (VideoStatus.PREPROCESSING, VideoStatus.TRANSCRIBING, VideoStatus.ROUGH_CUTTING) for s in statuses):
             return ProjectStatus.PROCESSING_VIDEOS.value
         if any(s == VideoStatus.QUEUED for s in statuses):
             return ProjectStatus.QUEUED.value

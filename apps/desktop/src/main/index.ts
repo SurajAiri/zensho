@@ -261,10 +261,10 @@ function stopBackend(): void {
 function createWindow(backendUrl: string, splash: BrowserWindow): void {
   const win = new BrowserWindow({
     show: false,
-    width: 980,
-    height: 700,
-    minWidth: 760,
-    minHeight: 520,
+    width: 1280,
+    height: 800,
+    minWidth: 1024,
+    minHeight: 768,
     backgroundColor: '#1b1b1f',
     icon,
     webPreferences: {
@@ -281,6 +281,7 @@ function createWindow(backendUrl: string, splash: BrowserWindow): void {
     if (!splash.isDestroyed()) {
       splash.close()
     }
+    win.maximize()
     win.show()
   })
 

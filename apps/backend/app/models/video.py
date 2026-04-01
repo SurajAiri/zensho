@@ -5,7 +5,7 @@ from enum import Enum
 from uuid import uuid4
 
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.rough_cut import RoughCutModel
 from app.models.transcribe import TranscriptModel
@@ -59,6 +59,13 @@ class VideoAssetModel(BaseModel):
     path: str
     audio_path: str | None = None  # null meaning use original video on export
     enabled: bool = True
+
+    @field_validator("status", mode="before", check_fields=False)
+    @classmethod
+    def _migrate_status(cls, v: str | VideoStatus) -> str | VideoStatus:
+        if isinstance(v, str) and v == "processing":
+            return "pre_processing"
+        return v
 
     # --- Media metadata (populated by probe()) ---
     fps: float | None = None  # frames per second as a float, e.g. 23.976

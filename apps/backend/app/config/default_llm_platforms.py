@@ -9,9 +9,9 @@ default_llm_configs: list[LlmProviderConfig] = [
         enabled=True,  # enabled by default for backward compatibility
         models=[
             "groq/qwen/qwen3-32b",
+            "groq/openai/gpt-oss-120b",
+            "groq/openai/gpt-oss-20b",
             "groq/llama-3.3-70b-versatile",
-            "groq/llama-3.1-8b-instant",
-            "groq/meta-llama/llama-4-scout-17b-16e-instruct",
         ],
     ),
     LlmProviderConfig(
@@ -19,29 +19,12 @@ default_llm_configs: list[LlmProviderConfig] = [
         name="Google Gemini",
         base_url="https://generativelanguage.googleapis.com/v1beta/openai",
         api_key_env_var="GEMINI_API_KEY",
+        enabled=False,
         models=[
+            "gemini/gemini-3.1-flash-lite-preview",
+            "gemini/gemini-3-flash-preview",
             "gemini/gemini-2.5-flash",
-            "gemini/gemini-2.0-flash",
-            "gemini/gemini-2.0-flash-lite",
-        ],
-    ),
-    LlmProviderConfig(
-        slug="openai",
-        name="OpenAI",
-        api_key_env_var="OPENAI_API_KEY",
-        models=[
-            "openai/gpt-4o",
-            "openai/gpt-4o-mini",
-            "openai/gpt-4.1-mini",
-        ],
-    ),
-    LlmProviderConfig(
-        slug="anthropic",
-        name="Anthropic",
-        api_key_env_var="ANTHROPIC_API_KEY",
-        models=[
-            "anthropic/claude-sonnet-4-20250514",
-            "anthropic/claude-3-5-haiku-20241022",
+            "gemini/gemini-2.5-flash-lite",
         ],
     ),
 ]

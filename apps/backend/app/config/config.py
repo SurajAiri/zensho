@@ -9,8 +9,8 @@ from app.utils.constants import CONFIG_FILE_PATH
 
 class AppConfig(BaseModel):
     llm_providers: list[LlmProviderConfig] = []
-    transcriber_provider: str = "deepgram"  # or "whisper", etc.
-    default_model: str = "groq/qwen/qwen3-32b"
+    transcriber_provider: str = "deepgram"
+    default_model: str = "gemini/gemini-3.1-flash-lite-preview"
 
     @property
     def required_api_keys(self) -> list[str]:
@@ -79,50 +79,9 @@ class AppConfigManager:
                     config_data = f.read()
                     self.config = AppConfig.model_validate_json(config_data)
                     logger.debug(f"Loaded config from {CONFIG_FILE_PATH}")
-                    self._migrate_config()
             except Exception as e:
                 logger.warning(f"Failed to load config: {e}. Recreating defaults.")
                 self.config = self._create_default_config()
-
-    def _migrate_config(self):
-        """Merge new default providers into existing config.
-
-        When we add new providers in code (e.g. OpenAI, Anthropic), existing
-        config.json files won't have them. This merges them in without
-        overwriting user's existing provider settings.
-        """
-        if not self.config:
-            return
-
-        existing_slugs = {p.slug for p in self.config.llm_providers}
-        added = []
-        for default_provider in default_llm_configs:
-            if default_provider.slug not in existing_slugs:
-                self.config.llm_providers.append(default_provider)
-                added.append(default_provider.slug)
-
-        # Also update existing providers that are missing the models field
-        for provider in self.config.llm_providers:
-            if not provider.models:
-                default = next(
-                    (d for d in default_llm_configs if d.slug == provider.slug),
-                    None,
-                )
-                if default and default.models:
-                    provider.models = default.models
-                    if provider.slug not in added:
-                        added.append(f"{provider.slug}(models)")
-
-        # Ensure the provider for default_model is enabled
-        default_slug = self.config.default_model.split("/")[0]
-        for provider in self.config.llm_providers:
-            if provider.slug == default_slug and not provider.enabled:
-                provider.enabled = True
-                added.append(f"{provider.slug}(auto-enabled)")
-
-        if added:
-            logger.info(f"Config migrated: added/updated providers: {added}")
-            self.save_config()
 
     def reload_config(self):
         """Force reload config from disk."""

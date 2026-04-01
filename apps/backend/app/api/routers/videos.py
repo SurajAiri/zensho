@@ -8,6 +8,7 @@ from app.api.schemas import (
     BulkUpdateSegmentsRequest,
     ReorderVideosRequest,
     UpdateSegmentRequest,
+    UpdateVideoRequest,
 )
 from app.api.store import store
 from app.core.video.pipeline import video_rough_cut_pipeline
@@ -83,6 +84,20 @@ async def remove_video(project_id: str, video_id: str):
     await store.save(project)
 
 
+@router.put("/{video_id}")
+@router.patch("/{video_id}")
+async def update_video(project_id: str, video_id: str, req: UpdateVideoRequest):
+    project, video = _get_video_or_404(project_id, video_id)
+    if req.enabled is not None:
+        video.enabled = req.enabled
+        project.invalidate_exports()
+    if req.type is not None:
+        video.type = req.type
+        project.invalidate_exports()
+    await store.save(project)
+    return video
+
+
 # --------------------------------------------------------------------------- #
 # Video processing (background)
 # --------------------------------------------------------------------------- #
@@ -112,11 +127,23 @@ async def process_video(
     bg: BackgroundTasks,
     video_type: VideoType | None = None,
     model: str | None = None,
+    force_type: str | None = None,
 ):
-    _, video = _get_video_or_404(project_id, video_id)
+    project, video = _get_video_or_404(project_id, video_id)
     if video_type is not None:
         video.type = video_type
+        
+    if force_type == "all":
+        video.transcript = None
+        video.rough_cut_ai = None
+        video.rough_cut_human = None
+        video.status = VideoStatus.QUEUED
+    elif force_type == "rough_cut":
+        video.rough_cut_ai = None
+        video.rough_cut_human = None
+
     bg.add_task(_process_video_task, project_id, video_id, model)
+    await store.save(project)
     return {
         "message": "Processing started",
         "video_id": video_id,

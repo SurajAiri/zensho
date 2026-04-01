@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
 import { spawn, ChildProcess } from 'child_process'
 import http from 'http'
 import net from 'net'
@@ -209,7 +209,7 @@ function spawnBackend(port: number): void {
     }
 
     const python = resolvePythonCommand()
-    backendProcess = spawn(python.command, [...python.prefixArgs, 'packaged_main.py'], {
+    backendProcess = spawn(python.command, [...python.prefixArgs, 'dev_main.py'], {
       cwd: backendDir,
       env: sharedEnv,
       windowsHide: true
@@ -338,6 +338,10 @@ app.whenReady().then(async () => {
     })
     if (canceled) return []
     return filePaths
+  })
+
+  ipcMain.handle('dialog:revealInFinder', (_, filePath: string) => {
+    shell.showItemInFolder(filePath)
   })
 
   createWindow(currentBackendUrl, splash)

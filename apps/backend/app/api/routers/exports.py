@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/projects/{project_id}/export", tags=["export"])
 
 async def _preprocess(project):
     """Snap segment boundaries to word edges before any export."""
-    for video in project.get_videos_in_order:
+    for video in project.get_enabled_videos_in_order:
         await align_project(video)
 
 

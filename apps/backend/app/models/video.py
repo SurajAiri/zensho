@@ -58,6 +58,7 @@ class VideoAssetModel(BaseModel):
     name: str
     path: str
     audio_path: str | None = None  # null meaning use original video on export
+    enabled: bool = True
 
     # --- Media metadata (populated by probe()) ---
     fps: float | None = None  # frames per second as a float, e.g. 23.976

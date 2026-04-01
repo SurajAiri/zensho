@@ -153,7 +153,7 @@ async def process_directory(
     cache_dir = str(CACHE_DIR_PATH)
     os.makedirs(cache_dir, exist_ok=True)
 
-    videos = project.get_videos_in_order
+    videos = project.get_enabled_videos_in_order
     total = len(videos)
     processed = 0
     skipped = 0
@@ -229,7 +229,7 @@ async def export_project(directory: str, export_format: str, force: bool = False
 
     # Check all videos are processed
     unprocessed = [
-        v for v in project.get_videos_in_order if v.status != VideoStatus.COMPLETED
+        v for v in project.get_enabled_videos_in_order if v.status != VideoStatus.COMPLETED
     ]
     if unprocessed:
         for v in unprocessed:
@@ -253,7 +253,7 @@ async def export_project(directory: str, export_format: str, force: bool = False
 
     # Pre-process: align word boundaries
     logger.info("Pre-processing: aligning word boundaries...")
-    for video in project.get_videos_in_order:
+    for video in project.get_enabled_videos_in_order:
         await align_project(video)
 
     # Select exporter — output goes to the user's directory
@@ -284,7 +284,7 @@ async def export_project(directory: str, export_format: str, force: bool = False
         # Also generate rough cut visualization
         try:
             viz_path = export_project_visualization(
-                project.get_videos_in_order, directory, project.name
+                project.get_enabled_videos_in_order, directory, project.name
             )
             logger.info(f"  Visualization: {viz_path}")
         except Exception as viz_err:

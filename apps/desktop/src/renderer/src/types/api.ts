@@ -8,6 +8,8 @@ export type ProjectSummary = {
   description: string | null
   status: string
   video_count: number
+  created_at: string
+  updated_at: string
 }
 
 export type ProjectDetail = {
@@ -47,6 +49,7 @@ export type VideoAsset = {
   type: VideoType
   status: VideoStatus
   error_message: string | null
+  enabled: boolean
   transcript: TranscriptModel | null
   rough_cut_ai: RoughCutModel | null
   rough_cut_human: RoughCutModel | null
@@ -117,6 +120,7 @@ export type VideoStatusInfo = {
   name: string
   status: string
   error_message: string | null
+  enabled: boolean
 }
 
 export type ExportStatusInfo = {
@@ -133,6 +137,8 @@ export type ProjectStatusResponse = {
   project_status: string
   videos: VideoStatusInfo[]
   exports: ExportStatusInfo[]
+  created_at: string
+  updated_at: string
 }
 
 // ---------------------------------------------------------------------------

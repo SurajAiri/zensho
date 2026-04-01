@@ -42,6 +42,8 @@ async def list_projects():
             "description": p.description,
             "status": p.status.value,
             "video_count": len(p.videos),
+            "created_at": p.created_at,
+            "updated_at": p.updated_at,
         }
         for p in projects
     ]
@@ -98,6 +100,7 @@ async def get_project_status(project_id: str) -> ProjectStatusResponse:
             name=va.name,
             status=va.status.value,
             error_message=va.error_message,
+            enabled=va.enabled,
         )
         for va in project.get_videos_in_order
     ]
@@ -116,12 +119,38 @@ async def get_project_status(project_id: str) -> ProjectStatusResponse:
             )
         export_statuses.append(entry)
 
+    def _compute_project_status(p: ProjectModel) -> str:
+        # 1. Processing exports take precedence
+        if any(e.status == ExportStatus.PROCESSING for e in p.exports.values()):
+            return ProjectStatus.IN_PROGRESS.value
+            
+        videos = p.get_enabled_videos_in_order
+        if not videos:
+            # Fall back to saved status if there are no enabled videos
+            return p.status.value if p.status in (ProjectStatus.CREATED, ProjectStatus.QUEUED) else ProjectStatus.CREATED.value
+
+        statuses = [v.status for v in videos]
+        if any(s == VideoStatus.FAILED for s in statuses):
+            return ProjectStatus.FAILED.value
+        if any(s == VideoStatus.PROCESSING for s in statuses):
+            return ProjectStatus.PROCESSING_VIDEOS.value
+        if any(s == VideoStatus.QUEUED for s in statuses):
+            return ProjectStatus.QUEUED.value
+        if all(s == VideoStatus.COMPLETED for s in statuses):
+            return ProjectStatus.COMPLETED.value
+            
+        return p.status.value
+
+    current_status = _compute_project_status(project)
+
     return ProjectStatusResponse(
         project_id=project.id,
         project_name=project.name,
-        project_status=project.status.value,
+        project_status=current_status,
         videos=video_statuses,
         exports=export_statuses,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
     )
 
 
@@ -130,7 +159,7 @@ async def get_project_status(project_id: str) -> ProjectStatusResponse:
 # --------------------------------------------------------------------------- #
 
 
-async def _process_all_videos_task(project_id: str, model: str | None = None):
+async def _process_all_videos_task(project_id: str, model: str | None = None, force_type: str | None = None):
     project = store.get(project_id)
     if not project:
         return
@@ -141,15 +170,22 @@ async def _process_all_videos_task(project_id: str, model: str | None = None):
     failed_count = 0
     processed_count = 0
 
-    for video_id in list(project.video_orders):
-        video = project.get_video(video_id)
-        if video and video.status != VideoStatus.COMPLETED:
+    for video in project.get_enabled_videos_in_order:
+        if force_type == "all":
+            video.transcript = None
+            video.rough_cut_ai = None
+            video.rough_cut_human = None
+            video.status = VideoStatus.QUEUED
+        elif force_type == "rough_cut":
+            video.rough_cut_ai = None
+            video.rough_cut_human = None
+
+        if video.status != VideoStatus.COMPLETED or force_type:
             try:
                 await video_rough_cut_pipeline(video, project_id, model=model)
                 processed_count += 1
             except Exception as e:
-                # video.status and video.error_message already set by pipeline
-                logger.error(f"Processing failed for video {video_id}: {e}")
+                logger.error(f"Processing failed for video {video.id}: {e}")
                 failed_count += 1
             finally:
                 await store.save(project)
@@ -170,12 +206,12 @@ async def _process_all_videos_task(project_id: str, model: str | None = None):
 
 @router.post("/{project_id}/process", status_code=202)
 async def process_project(
-    project_id: str, bg: BackgroundTasks, model: str | None = None
+    project_id: str, bg: BackgroundTasks, model: str | None = None, force_type: str | None = None
 ):
     project = store.get(project_id)
     if not project:
         raise HTTPException(404, "Project not found")
     if not project.videos:
         raise HTTPException(400, "Project has no videos to process")
-    bg.add_task(_process_all_videos_task, project_id, model)
+    bg.add_task(_process_all_videos_task, project_id, model, force_type)
     return {"message": "Processing started for all unprocessed videos"}

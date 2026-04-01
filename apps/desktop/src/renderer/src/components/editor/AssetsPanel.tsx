@@ -1,8 +1,9 @@
-import type { ProjectDetail, ProjectStatusResponse } from '@renderer/types/api'
+import type { ProjectDetail, ProjectStatusResponse, AvailableModelGroup } from '@renderer/types/api'
 import { api } from '@renderer/lib/api'
 import { getStatusTone } from '@renderer/theme/colors'
 import { toast } from 'sonner'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 type AssetsPanelProps = {
   project: ProjectDetail
@@ -21,6 +22,7 @@ const statusBadgeClasses: Record<string, string> = {
 }
 
 function formatStatus(status: string): string {
+  if (!status || status === 'queued') return 'Unprocessed'
   return status
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -39,6 +41,38 @@ export function AssetsPanel({
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+  
+  const [selectedModel, setSelectedModel] = useState<string | null>(null)
+  const [draftModel, setDraftModel] = useState<string | null>(null)
+  const [availableModels, setAvailableModels] = useState<AvailableModelGroup[]>([])
+  const [isModelDialogOpen, setIsModelDialogOpen] = useState(false)
+
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
+  const [isHeaderMenuOpen, setIsHeaderMenuOpen] = useState(false)
+
+  const [reprocessTarget, setReprocessTarget] = useState<
+    { type: 'project' } | { type: 'video'; id: string } | null
+  >(null)
+  const [forceType, setForceType] = useState<string>('rough_cut')
+
+  useEffect(() => {
+    api
+      .listModels()
+      .then((res) => {
+        setSelectedModel(current => current || res.default_model)
+        setAvailableModels(res.available_models)
+      })
+      .catch(console.error)
+  }, [])
+
+  useEffect(() => {
+    const handleClickOutside = () => {
+      setOpenDropdownId(null)
+      setIsHeaderMenuOpen(false)
+    }
+    window.addEventListener('click', handleClickOutside)
+    return () => window.removeEventListener('click', handleClickOutside)
+  }, [])
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault()
@@ -149,13 +183,56 @@ export function AssetsPanel({
   const handleProcessAll = async () => {
     setIsProcessing(true)
     try {
-      await api.processProject(project.id)
-      toast.success('Started processing videos')
+      await api.processProject(project.id, selectedModel || undefined)
+      toast.success('Started processing unprocessed videos')
       onProjectUpdated()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to start processing')
     } finally {
       setIsProcessing(false)
+    }
+  }
+
+  const handleForceProcessAll = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsHeaderMenuOpen(false)
+    setReprocessTarget({ type: 'project' })
+  }
+
+  const handleProcessVideo = (videoId: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setReprocessTarget({ type: 'video', id: videoId })
+  }
+
+  const confirmProcess = async () => {
+    if (!reprocessTarget) return
+    setIsProcessing(true)
+    const ft = forceType === 'normal' ? undefined : forceType
+    try {
+      if (reprocessTarget.type === 'project') {
+        await api.processProject(project.id, selectedModel || undefined, ft)
+        toast.success('Started processing videos')
+      } else {
+        await api.processVideo(project.id, reprocessTarget.id, selectedModel || undefined, ft)
+        toast.success('Started processing video')
+      }
+      onProjectUpdated()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to start processing')
+    } finally {
+      setIsProcessing(false)
+      setReprocessTarget(null)
+    }
+  }
+
+  const handleToggleEnable = async (videoId: string, enabled: boolean, e: React.MouseEvent) => {
+    e.stopPropagation()
+    try {
+      await api.updateVideo(project.id, videoId, { enabled })
+      toast.success(enabled ? 'Video enabled' : 'Video disabled')
+      onProjectUpdated()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to enable/disable video')
     }
   }
 
@@ -208,7 +285,7 @@ export function AssetsPanel({
       const nameB = project.videos[b]?.name || ''
       return nameA.localeCompare(nameB)
     })
-    
+
     const hasChanged = newOrder.some((id, index) => id !== project.video_orders[index])
     if (!hasChanged) {
       toast.info('Already sorted by name')
@@ -224,6 +301,12 @@ export function AssetsPanel({
     }
   }
 
+  const hasProcessedVideo = project.video_orders.some((id) => {
+    const status =
+      projectStatus?.videos.find((v) => v.video_id === id)?.status || project.videos[id]?.status
+    return status === 'completed' || status === 'failed'
+  })
+
   return (
     <div
       className={`flex h-full w-full flex-col overflow-y-auto overflow-x-hidden p-6 transition-colors ${
@@ -234,8 +317,29 @@ export function AssetsPanel({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-content">Project Assets</h2>
+      <div className="mb-6 flex items-center justify-between z-30 relative">
+        <div className="flex flex-col">
+          <h2 className="text-xl font-bold text-content">Project Assets</h2>
+          {selectedModel && (
+            <button
+              onClick={() => {
+                setDraftModel(selectedModel)
+                setIsModelDialogOpen(true)
+              }}
+              className="text-[12px] font-mono font-medium text-brand-medium/90 mt-1 flex items-center gap-1.5 opacity-80 bg-brand-medium/5 w-fit px-2 py-0.5 rounded-full border border-brand-medium/20 text-content-muted cursor-pointer hover:opacity-100 transition-opacity"
+            >
+              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
+              {selectedModel}
+            </button>
+          )}
+        </div>
         <div className="flex gap-2">
           <button
             onClick={handleSortByName}
@@ -245,6 +349,7 @@ export function AssetsPanel({
           >
             Sort (A-Z)
           </button>
+
           <button
             onClick={handleProcessAll}
             disabled={isProcessing || project.video_orders.length === 0}
@@ -252,6 +357,44 @@ export function AssetsPanel({
           >
             Process All
           </button>
+
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
+              disabled={!hasProcessedVideo}
+              className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface border border-white/10 hover:bg-white/5 disabled:opacity-50 text-content-muted hover:text-content transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
+                />
+              </svg>
+            </button>
+            {isHeaderMenuOpen && (
+              <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-surface/95 shadow-elevated border border-white/10 overflow-hidden z-[100] backdrop-blur-xl fade-in-up">
+                <button
+                  onClick={() => {
+                    setIsHeaderMenuOpen(false)
+                    setDraftModel(selectedModel)
+                    setIsModelDialogOpen(true)
+                  }}
+                  className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                >
+                  Change LLM Model
+                </button>
+                <button
+                  onClick={handleForceProcessAll}
+                  className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                >
+                  Force Reprocess All
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={handleAddVideo}
             className="rounded-lg bg-brand-medium px-4 py-2 text-sm font-medium text-white shadow-glow hover:bg-brand-medium/90 transition-colors"
@@ -261,7 +404,7 @@ export function AssetsPanel({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 relative z-10">
         {project.video_orders.length === 0 ? (
           <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-white/10 bg-surface/30">
             <p className="text-sm text-content-muted">No videos added yet.</p>
@@ -278,6 +421,7 @@ export function AssetsPanel({
             return (
               <div
                 key={videoId}
+                style={{ zIndex: openDropdownId === videoId ? 50 : 1 }}
                 draggable
                 onDragStart={(e) => handleCardDragStart(e, index)}
                 onDragOver={(e) => handleCardDragOver(e, index)}
@@ -289,9 +433,13 @@ export function AssetsPanel({
                 onClick={() => onSelectVideo(videoId)}
                 onDoubleClick={(e) => {
                   e.stopPropagation()
+                  if (video.enabled === false) {
+                    toast.info('Video is disabled.')
+                    return
+                  }
                   onNavigateToEdit?.(videoId)
                 }}
-                className={`group relative flex items-center gap-4 rounded-2xl border p-3 transition-all cursor-pointer ${
+                className={`group relative flex items-center gap-2 rounded-2xl border p-3 transition-all cursor-pointer ${
                   dragOverIndex === index ? 'border-brand-medium border-2 scale-[1.02]' : ''
                 } ${
                   isActive && dragOverIndex !== index
@@ -299,8 +447,10 @@ export function AssetsPanel({
                     : 'bg-surface/40 hover:bg-surface border-white/5 hover:border-white/10'
                 } ${draggedItemIndex === index ? 'opacity-50 scale-95' : ''}`}
               >
+                <div className={`flex flex-1 items-center gap-4 min-w-0 ${video.enabled === false ? 'opacity-75 grayscale-[0.5]' : ''}`}>
+
                 {/* Order Controls */}
-                <div className="flex flex-col gap-1 px-1">
+                <div className="flex flex-col gap-1 px-1 relative z-20">
                   <button
                     onClick={(e) => handleMoveUp(index, e)}
                     disabled={index === 0}
@@ -335,7 +485,7 @@ export function AssetsPanel({
 
                 {/* Thumbnail placeholder */}
                 <div className="relative flex h-16 w-24 shrink-0 items-center justify-center rounded-lg bg-base overflow-hidden border border-white/10">
-                  <span className="text-[10px] text-content-muted font-medium uppercase">
+                  <span className="text-[10px] text-content-muted font-medium uppercase relative z-10">
                     {video.type}
                   </span>
                   <video
@@ -354,6 +504,11 @@ export function AssetsPanel({
                     >
                       {formatStatus(statusStr)}
                     </span>
+                    {video.enabled === false && (
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-content-muted/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-content-muted">
+                        Disabled
+                      </span>
+                    )}
                     {video.duration ? (
                       <span className="text-[11px] text-content-muted">
                         {Math.round(video.duration)}s
@@ -361,34 +516,247 @@ export function AssetsPanel({
                     ) : null}
                   </div>
                 </div>
+                </div>
 
-                {/* Actions */}
-                <div className="px-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                {/* Actions (Three-dot menu) */}
+                <div className="px-2 relative z-20" onClick={(e) => e.stopPropagation()}>
                   <button
-                    onClick={(e) => handleRemoveVideo(videoId, e)}
-                    className="flex h-8 w-8 items-center justify-center rounded-md bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
-                    title="Remove Video"
+                    onClick={() => setOpenDropdownId(openDropdownId === videoId ? null : videoId)}
+                    className="p-1 -ml-1 text-content-muted hover:text-content hover:bg-white/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
                   >
-                    <svg
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                        strokeWidth={2}
+                        d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
                       />
                     </svg>
                   </button>
+                  {openDropdownId === videoId && (
+                    <div className="absolute right-0 top-full mt-1 w-44 rounded-xl bg-surface/95 shadow-elevated border border-white/10 overflow-hidden z-[100] backdrop-blur-xl fade-in-up">
+                      <button
+                        onClick={(e) => {
+                          setOpenDropdownId(null)
+                          handleToggleEnable(videoId, video.enabled === false ? true : false, e)
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                      >
+                        {video.enabled !== false ? 'Disable Video' : 'Enable Video'}
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setOpenDropdownId(null)
+                          window.desktopApi.revealInFinder(video.path)
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                      >
+                        Reveal in Finder
+                      </button>
+                      <button
+                        onClick={async (e) => {
+                          e.stopPropagation()
+                          setOpenDropdownId(null)
+                          try {
+                            const newType = video.type === 'facecam' ? 'screencast' : 'facecam'
+                            await api.updateVideo(project.id, videoId, { type: newType })
+                            toast.success(`Video type changed to ${newType}`)
+                            onProjectUpdated()
+                          } catch (err) {
+                            toast.error('Failed to change video type')
+                          }
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                      >
+                        Set to {video.type === 'facecam' ? 'Screencast' : 'Facecam'}
+                      </button>
+                      {statusStr === 'queued' || statusStr === 'failed' || !statusStr ? (
+                        <button
+                          onClick={async (e) => {
+                            setOpenDropdownId(null)
+                            e.stopPropagation()
+                            if (video.enabled === false) {
+                              toast.success('Automatically enabling video')
+                              await api.updateVideo(project.id, videoId, { enabled: true })
+                            }
+                            setIsProcessing(true)
+                            try {
+                              await api.processVideo(project.id, videoId, selectedModel || undefined)
+                              toast.success('Started processing video')
+                              onProjectUpdated()
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : 'Failed to start processing')
+                            } finally {
+                              setIsProcessing(false)
+                            }
+                          }}
+                          className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                        >
+                          Process Video
+                        </button>
+                      ) : (
+                        <button
+                          onClick={async (e) => {
+                            setOpenDropdownId(null)
+                            if (video.enabled === false) {
+                                toast.success('Automatically enabling video')
+                                await api.updateVideo(project.id, videoId, { enabled: true })
+                            }
+                            handleProcessVideo(videoId, e)
+                          }}
+                          className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-content hover:bg-white/10 transition-colors"
+                        >
+                          Force Reprocess
+                        </button>
+                      )}
+                      <button
+                        onClick={(e) => {
+                          setOpenDropdownId(null)
+                          handleRemoveVideo(videoId, e)
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-[13px] font-medium text-danger hover:bg-danger/10 transition-colors"
+                      >
+                        Remove Video
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )
           })
         )}
       </div>
+
+      {/* Reprocess Dialog - Using Portal to be above everything including Timeline video player */}
+      {reprocessTarget &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+            onClick={() => !isProcessing && setReprocessTarget(null)}
+          >
+            <div
+              className="w-full max-w-lg rounded-[2rem] bg-surface/95 p-8 shadow-2xl border border-white/10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-xl font-bold text-content mb-4">
+                {reprocessTarget.type === 'project' ? 'Process All Videos' : 'Process Video'}
+              </h3>
+              <div className="space-y-3 mb-6">
+                <label className="flex items-center gap-4 p-4 rounded-2xl border border-white/10 hover:bg-white/5 cursor-pointer transition-colors has-[:checked]:border-brand-medium/50 has-[:checked]:bg-brand-medium/5">
+                  <input
+                    type="radio"
+                    checked={forceType === 'normal'}
+                    onChange={() => setForceType('normal')}
+                    className="accent-brand-medium w-4 h-4"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-[15px] font-semibold text-content">Smart Process</span>
+                    <span className="text-[13px] text-content-muted">
+                      Skip parts already completed
+                    </span>
+                  </div>
+                </label>
+                <label className="flex items-center gap-4 p-4 rounded-2xl border border-white/10 hover:bg-white/5 cursor-pointer transition-colors has-[:checked]:border-brand-medium/50 has-[:checked]:bg-brand-medium/5">
+                  <input
+                    type="radio"
+                    checked={forceType === 'rough_cut'}
+                    onChange={() => setForceType('rough_cut')}
+                    className="accent-brand-medium w-4 h-4"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-[15px] font-semibold text-content">
+                      Force AI Rough Cut
+                    </span>
+                    <span className="text-[13px] text-content-muted">
+                      Re-run LLM editor but keep transcripts
+                    </span>
+                  </div>
+                </label>
+                <label className="flex items-center gap-4 p-4 rounded-2xl border border-white/10 hover:bg-white/5 cursor-pointer transition-colors has-[:checked]:border-brand-medium/50 has-[:checked]:bg-brand-medium/5">
+                  <input
+                    type="radio"
+                    checked={forceType === 'all'}
+                    onChange={() => setForceType('all')}
+                    className="accent-brand-medium w-4 h-4"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-[15px] font-semibold text-content">
+                      Force Everything (From Scratch)
+                    </span>
+                    <span className="text-[13px] text-content-muted">
+                      Re-extract audio and transcripts
+                    </span>
+                  </div>
+                </label>
+              </div>
+              <div className="flex justify-end gap-3">
+                <button
+                  disabled={isProcessing}
+                  onClick={() => setReprocessTarget(null)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold text-content-muted hover:bg-base hover:text-content transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={isProcessing}
+                  onClick={confirmProcess}
+                  className="rounded-xl bg-brand-medium px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-medium/90 transition-all hover:shadow-glow disabled:opacity-50"
+                >
+                  {isProcessing ? 'Processing...' : 'Start Processing'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+      {/* LLM Model Selection Dialog */}
+      {isModelDialogOpen && createPortal(
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+             onClick={() => setIsModelDialogOpen(false)}>
+          <div className="w-full max-w-lg rounded-[2rem] bg-surface/95 p-8 shadow-2xl border border-white/10"
+               onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-bold text-content mb-2">Change LLM Model</h3>
+            <p className="text-sm text-content-muted mb-6">Select a language model to power the AI Rough Cut process for this project.</p>
+            
+            <div className="space-y-4 max-h-[40vh] overflow-y-auto custom-scrollbar mb-6 pr-2">
+              {availableModels.map(group => (
+                <div key={group.provider} className="space-y-2">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted/70 pl-2">{group.provider}</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {group.models.map(m => (
+                      <label key={m} className="flex items-center gap-3 p-3 rounded-xl border border-white/5 hover:bg-white/5 cursor-pointer transition-colors has-[:checked]:border-brand-medium/50 has-[:checked]:bg-brand-medium/10">
+                        <input type="radio" name="llm-model" checked={draftModel === m} onChange={() => setDraftModel(m)} className="accent-brand-medium w-4 h-4 shrink-0" />
+                        <span className="text-sm font-medium text-content break-words min-w-0">{m}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            <div className="flex justify-end gap-3">
+              <button 
+                onClick={() => setIsModelDialogOpen(false)} 
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-content-muted hover:bg-base hover:text-content transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => {
+                  if (draftModel) setSelectedModel(draftModel);
+                  setIsModelDialogOpen(false);
+                }} 
+                className="rounded-xl bg-brand-medium px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-medium/90 transition-all hover:shadow-glow"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
     </div>
   )
 }

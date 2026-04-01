@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from enum import Enum
 from uuid import uuid4
 
@@ -51,6 +52,8 @@ class ProjectModel(BaseModel):
     status: ProjectStatus = ProjectStatus.CREATED
     error_message: str | None = None  # populated when status == FAILED
     exports: dict[str, ExportInfo] = {}  # keyed by ExportType.value
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     @classmethod
     def new(cls, name: str, description: str | None = None) -> "ProjectModel":
@@ -120,3 +123,11 @@ class ProjectModel(BaseModel):
     @property
     def get_videos_in_order(self) -> list[VideoAssetModel]:
         return [self.videos[vid] for vid in self.video_orders if vid in self.videos]
+
+    @property
+    def get_enabled_videos_in_order(self) -> list[VideoAssetModel]:
+        return [
+            self.videos[vid]
+            for vid in self.video_orders
+            if vid in self.videos and self.videos[vid].enabled
+        ]

@@ -264,7 +264,14 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
       {/* Edit Header */}
       <div className="flex shrink-0 items-center justify-between border-b border-white/5 bg-surface/60 px-6 py-4 backdrop-blur-md">
          <div>
-            <h2 className="text-lg font-bold text-content">{video.name}</h2>
+            <div className="flex items-center gap-2">
+               <h2 className="text-lg font-bold text-content">{video.name}</h2>
+               {video.enabled === false && (
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-content-muted/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-content-muted">
+                    Disabled
+                  </span>
+               )}
+            </div>
             <p className="text-xs text-content-muted">
               {roughCutReq ? `Editing ${roughCutReq.source} cut` : 'No rough cut available'}
             </p>

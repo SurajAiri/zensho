@@ -56,7 +56,7 @@ class DaVinciResolveExporter(BaseExporter):
 
         Returns the path to the .otio file (primary artefact).
         """
-        videos_in_order = project.get_videos_in_order
+        videos_in_order = project.get_enabled_videos_in_order
         if not videos_in_order:
             raise ValueError("Project has no videos; nothing to export.")
 

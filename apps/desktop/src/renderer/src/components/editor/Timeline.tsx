@@ -32,7 +32,7 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
   // 1. Multi-Video Preparation
   const timelineVideos = useMemo(() => {
     return project.video_orders
-      .filter((id) => project.videos[id]?.status === 'completed')
+      .filter((id) => project.videos[id]?.status === 'completed' && project.videos[id]?.enabled !== false)
       .map((id) => project.videos[id] as VideoAsset)
   }, [project.video_orders, project.videos])
 

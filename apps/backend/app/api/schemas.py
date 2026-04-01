@@ -1,6 +1,9 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 from app.models.rough_cut import CutStatus
+from app.models.video import VideoType
 
 
 class CreateProjectRequest(BaseModel):
@@ -27,6 +30,11 @@ class UpdateSegmentRequest(BaseModel):
     status: CutStatus | None = None
 
 
+class UpdateVideoRequest(BaseModel):
+    enabled: bool | None = None
+    type: VideoType | None = None
+
+
 class BulkUpdateSegmentItem(BaseModel):
     segment_idx: int
     text: str | None = None
@@ -49,6 +57,7 @@ class VideoStatusInfo(BaseModel):
     name: str
     status: str
     error_message: str | None = None
+    enabled: bool = True
 
 
 class ExportStatusInfo(BaseModel):
@@ -65,3 +74,5 @@ class ProjectStatusResponse(BaseModel):
     project_status: str
     videos: list[VideoStatusInfo]
     exports: list[ExportStatusInfo]
+    created_at: datetime
+    updated_at: datetime

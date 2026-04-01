@@ -89,7 +89,7 @@ async def _run_ffmpeg_export(
     This avoids the concat demuxer's restriction of needing identical codecs
     and works seamlessly across multiple input files with different FPS.
     """
-    videos_in_order = project.get_videos_in_order
+    videos_in_order = project.get_enabled_videos_in_order
 
     # Collect (VideoAsset, segment) pairs in timeline order
     valid_segs: list[tuple[VideoAssetModel, RoughCutSegment]] = []

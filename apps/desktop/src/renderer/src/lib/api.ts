@@ -15,15 +15,16 @@ const BASE_URL = window.desktopApi?.backendUrl ?? 'http://127.0.0.1:18765'
 
 async function parseError(response: Response): Promise<string> {
   try {
-    const data = (await response.json()) as any;
+    const data = (await response.json()) as any
     if (data.detail) {
-      if (typeof data.detail === 'string') return data.detail;
-      if (Array.isArray(data.detail)) return data.detail.map((d: any) => `${d.loc?.join('.')}: ${d.msg}`).join(', ');
-      return JSON.stringify(data.detail);
+      if (typeof data.detail === 'string') return data.detail
+      if (Array.isArray(data.detail))
+        return data.detail.map((d: any) => `${d.loc?.join('.')}: ${d.msg}`).join(', ')
+      return JSON.stringify(data.detail)
     }
-    return data.message ?? `Request failed with status ${response.status}`;
+    return data.message ?? `Request failed with status ${response.status}`
   } catch {
-    return `Request failed with status ${response.status}`;
+    return `Request failed with status ${response.status}`
   }
 }
 
@@ -77,8 +78,12 @@ export const api = {
   getProjectStatus: (projectId: string): Promise<ProjectStatusResponse> =>
     request(`/api/projects/${projectId}/status`),
 
-  processProject: (projectId: string): Promise<{ message: string }> =>
-    request(`/api/projects/${projectId}/process`, { method: 'POST' }),
+  processProject: (projectId: string, model?: string, force_type?: string): Promise<{ message: string }> => {
+    const url = new URL(`${BASE_URL}/api/projects/${projectId}/process`)
+    if (model) url.searchParams.append('model', model)
+    if (force_type) url.searchParams.append('force_type', force_type)
+    return request(url.pathname + url.search, { method: 'POST' })
+  },
 
   addVideo: (projectId: string, payload: { path: string; order?: number }): Promise<VideoAsset> =>
     request(`/api/projects/${projectId}/videos`, {
@@ -89,6 +94,16 @@ export const api = {
   removeVideo: (projectId: string, videoId: string): Promise<void> =>
     request(`/api/projects/${projectId}/videos/${videoId}`, { method: 'DELETE' }),
 
+  updateVideo: (
+    projectId: string,
+    videoId: string,
+    payload: { enabled?: boolean; type?: 'facecam' | 'screencast' }
+  ): Promise<VideoAsset> =>
+    request(`/api/projects/${projectId}/videos/${videoId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+
   reorderVideos: (projectId: string, videoIds: string[]): Promise<{ video_orders: string[] }> =>
     request(`/api/projects/${projectId}/videos/order`, {
       method: 'PUT',
@@ -98,10 +113,12 @@ export const api = {
   processVideo: (
     projectId: string,
     videoId: string,
-    model?: string
+    model?: string,
+    force_type?: string
   ): Promise<{ message: string; status: string; video_id: string }> => {
     const url = new URL(`${BASE_URL}/api/projects/${projectId}/videos/${videoId}/process`)
     if (model) url.searchParams.append('model', model)
+    if (force_type) url.searchParams.append('force_type', force_type)
     return request(url.pathname + url.search, { method: 'POST' })
   },
 
@@ -122,7 +139,14 @@ export const api = {
   bulkUpdateSegments: (
     projectId: string,
     videoId: string,
-    payload: { updates: { segment_idx: number; text?: string; status?: CutStatus; word_statuses?: CutStatus[] }[] }
+    payload: {
+      updates: {
+        segment_idx: number
+        text?: string
+        status?: CutStatus
+        word_statuses?: CutStatus[]
+      }[]
+    }
   ): Promise<{ message: string; count: number }> =>
     request(`/api/projects/${projectId}/videos/${videoId}/segments/bulk`, {
       method: 'PUT',

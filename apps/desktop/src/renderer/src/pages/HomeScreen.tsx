@@ -40,7 +40,10 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
 
     try {
       const response = await api.listProjects()
-      setProjects(response)
+      const sorted = response.sort(
+        (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+      )
+      setProjects(sorted)
     } catch (fetchError) {
       toast.error(fetchError instanceof Error ? fetchError.message : 'Could not load projects')
     } finally {

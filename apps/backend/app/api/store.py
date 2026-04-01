@@ -1,6 +1,7 @@
 import asyncio
 import os
 import shutil
+from datetime import datetime, timezone
 
 from loguru import logger
 
@@ -51,6 +52,7 @@ class ProjectStore:
     async def save(self, project: ProjectModel):
         """Persist project to disk and update in-memory cache."""
         async with self._lock:
+            project.updated_at = datetime.now(timezone.utc)
             out_dir = os.path.join(self.base_dir, project.id)
             os.makedirs(out_dir, exist_ok=True)
             path = os.path.join(out_dir, "project.json")

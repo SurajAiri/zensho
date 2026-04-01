@@ -8,6 +8,7 @@ export interface DesktopApi {
   selectVideoFiles: () => Promise<string[]>
   getVideoFileUrl: (path: string) => string
   getPathForFile: (file: File) => string
+  revealInFinder: (path: string) => void
 }
 
 declare global {
@@ -32,7 +33,8 @@ contextBridge.exposeInMainWorld('desktopApi', {
   backendUrl: resolveBackendUrl(),
   selectVideoFiles: () => electronAPI.ipcRenderer.invoke('dialog:selectVideoFiles'),
   getVideoFileUrl: (path: string) => `zensho-media://${path}`,
-  getPathForFile: (file: File) => webUtils.getPathForFile(file)
+  getPathForFile: (file: File) => webUtils.getPathForFile(file),
+  revealInFinder: (path: string) => electronAPI.ipcRenderer.invoke('dialog:revealInFinder', path)
 } satisfies DesktopApi)
 
 contextBridge.exposeInMainWorld('electron', electronAPI)

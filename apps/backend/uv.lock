@@ -2002,7 +2002,7 @@ wheels = [
 
 [[package]]
 name = "zensho-backend"
-version = "0.2.1"
+version = "0.2.5"
 source = { editable = "." }
 dependencies = [
     { name = "deepgram-sdk" },

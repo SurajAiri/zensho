@@ -1,6 +1,11 @@
+import os
 from pathlib import Path
 
-IS_DEV = False  # whether we're in development mode (enables extra logging, etc.)
+ZENSHO_ENV_MODE = os.environ.get("ZENSHO_ENV_MODE", "PROD")
+print(f"Running in {ZENSHO_ENV_MODE} mode")
+IS_DEV = (
+    ZENSHO_ENV_MODE == "DEV"
+)  # whether we're in development mode (enables extra logging, etc.)
 
 APP_NAME = "Zensho"
 APP_VERSION = "0.2.5"

@@ -11,11 +11,12 @@ type EditingPanelProps = {
   activeVideoId: string | null
   onSeek: (time: number) => void
   onProjectUpdated: () => void
+  projectVersion?: number
 }
 
 type ViewMode = 'paragraph' | 'segment'
 
-export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated }: EditingPanelProps) {
+export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated, projectVersion }: EditingPanelProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('paragraph')
   const [roughCutReq, setRoughCutReq] = useState<RoughCutResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -61,7 +62,7 @@ export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated 
     return () => {
       isMounted = false
     }
-  }, [project.id, activeVideoId, project.videos]) // re-run if videos change (e.g. processed)
+  }, [project.id, activeVideoId, project.videos, projectVersion]) // re-run if videos change (e.g. processed)
 
   const handleUpdateSegment = async (idx: number, updates: { text?: string; status?: CutStatus }) => {
     if (!activeVideoId) return

@@ -8,6 +8,8 @@ export type ProjectSummary = {
   description: string | null
   status: string
   video_count: number
+  processing_count: number
+  failed_count: number
   created_at: string
   updated_at: string
 }
@@ -28,6 +30,7 @@ export type ProjectDetail = {
 // ---------------------------------------------------------------------------
 
 export type VideoStatus =
+  | 'unprocessed'
   | 'queued'
   | 'pre_processing'
   | 'transcribing'
@@ -121,6 +124,7 @@ export type VideoStatusInfo = {
   status: string
   error_message: string | null
   enabled: boolean
+  queue_position: number | null
 }
 
 export type ExportStatusInfo = {

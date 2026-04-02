@@ -1,8 +1,9 @@
 import os
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, HTTPException
 from loguru import logger
 
+from app.api.processing_queue import processing_queue
 from app.api.schemas import (
     AddVideoRequest,
     BulkUpdateSegmentsRequest,
@@ -11,9 +12,8 @@ from app.api.schemas import (
     UpdateVideoRequest,
 )
 from app.api.store import store
-from app.core.video.pipeline import video_rough_cut_pipeline
 from app.models.rough_cut import CutStatus, RoughCutSegment
-from app.models.video import VideoType
+from app.models.video import VideoStatus, VideoType
 
 router = APIRouter(prefix="/api/projects/{project_id}/videos", tags=["videos"])
 
@@ -98,56 +98,67 @@ async def update_video(project_id: str, video_id: str, req: UpdateVideoRequest):
     return video
 
 
-# --------------------------------------------------------------------------- #
-# Video processing (background)
-# --------------------------------------------------------------------------- #
-
-
-async def _process_video_task(project_id: str, video_id: str, model: str | None = None):
-    project = store.get(project_id)
-    if not project:
-        return
-    video = project.get_video(video_id)
-    if not video:
-        return
-    try:
-        await video_rough_cut_pipeline(video, project_id, model=model)
-    except Exception as e:
-        # video.status and video.error_message already set by pipeline
-        logger.error(f"Processing failed for video {video_id}: {e}")
-    finally:
-        # Always save — both success and failure states need to be persisted
-        await store.save(project)
-
-
 @router.post("/{video_id}/process", status_code=202)
 async def process_video(
     project_id: str,
     video_id: str,
-    bg: BackgroundTasks,
     video_type: VideoType | None = None,
     model: str | None = None,
     force_type: str | None = None,
+    enable_if_disabled: bool = True,
 ):
+    """
+    Enqueue a single video for processing.
+
+    The video is added to the global processing queue and will be processed
+    as soon as the worker is free.  The stored VideoStatus is NOT mutated
+    here — the queue overlay in /status will report 'queued' until the
+    worker picks it up.
+
+    Args:
+        video_type: Optionally override the video type before queuing.
+        model: LLM model override (litellm format).
+        force_type: 'all' re-runs from scratch, 'rough_cut' re-runs LLM only,
+                    None (or 'normal') continues from last completed step.
+        enable_if_disabled: If True (default), automatically enables a disabled
+                            video before queuing it for processing.
+    """
     project, video = _get_video_or_404(project_id, video_id)
+
+    # Handle disabled video
+    if not video.enabled:
+        if enable_if_disabled:
+            video.enabled = True
+            logger.info(f"Auto-enabled video '{video_id}' before queuing.")
+        else:
+            raise HTTPException(
+                400,
+                "Video is disabled. Set enable_if_disabled=true or enable the video first.",
+            )
+
+    # Update video type if requested
     if video_type is not None:
         video.type = video_type
-        
-    if force_type == "all":
-        video.transcript = None
-        video.rough_cut_ai = None
-        video.rough_cut_human = None
-        video.status = VideoStatus.QUEUED
-    elif force_type == "rough_cut":
-        video.rough_cut_ai = None
-        video.rough_cut_human = None
 
-    bg.add_task(_process_video_task, project_id, video_id, model)
+    # Normalise force_type: 'normal' means smart (no forced reset)
+    effective_force_type = None if force_type in (None, "normal") else force_type
+
+    # Persist any type/enable changes before queuing
     await store.save(project)
+
+    # Enqueue — returns 0-based position in the pending list
+    queue_position = await processing_queue.enqueue(
+        project_id=project_id,
+        video_id=video_id,
+        model=model,
+        force_type=effective_force_type,
+    )
+
     return {
-        "message": "Processing started",
+        "message": "Video queued for processing",
         "video_id": video_id,
-        "status": video.status.value,
+        "status": "queued",
+        "queue_position": queue_position,
     }
 
 

@@ -23,10 +23,18 @@ export const semanticColors = {
 export type ProjectStatusTone = 'success' | 'warning' | 'danger' | 'info'
 
 const statusToneMap: Record<string, ProjectStatusTone> = {
+  // Project statuses
   created: 'info',
-  queued: 'warning',
   processing_videos: 'warning',
   in_progress: 'warning',
+  failed_assets: 'danger',   // display-only: project has failed video assets
+
+  // Video statuses
+  unprocessed: 'info',      // Never been through the pipeline — neutral
+  queued: 'warning',        // In the processing queue — amber attention
+  pre_processing: 'warning',
+  transcribing: 'warning',
+  rough_cutting: 'warning',
   completed: 'success',
   failed: 'danger'
 }

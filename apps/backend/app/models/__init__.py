@@ -9,6 +9,7 @@ from .project import (
 from .rough_cut import CutStatus, RoughCutModel, RoughCutSegment
 from .transcribe import TranscriptModel, TranscriptSegment
 from .video import VideoAssetModel, VideoStatus, VideoType, detect_video_type
+from .project import ProjectStatus  # noqa: F401 – re-exported for convenience
 
 __all__ = [
     "ExportInfo",

@@ -16,6 +16,8 @@ type VideoPlayerProps = {
   onDurationChange?: (duration: number) => void
   pendingSeek?: number | null
   onPendingSeekComplete?: () => void
+  previewFinalCut?: boolean
+  projectVersion?: number
 }
 
 function formatTime(seconds: number): string {
@@ -26,7 +28,7 @@ function formatTime(seconds: number): string {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
-  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange, pendingSeek, onPendingSeekComplete }, ref) => {
+  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange, pendingSeek, onPendingSeekComplete, previewFinalCut, projectVersion }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null)
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
@@ -88,12 +90,14 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       return () => {
         isMounted = false
       }
-    }, [project?.id, activeVideoId, project?.videos])
+    }, [project?.id, activeVideoId, project?.videos, projectVersion])
 
     // Calculate segment layout
     const segments = useMemo(() => {
       if (!roughCutReq || !duration) return []
-      return roughCutReq.rough_cut.segments.map((seg) => {
+      const segs = roughCutReq.rough_cut.segments
+      
+      return segs.map((seg) => {
         const left = `${(seg.start / duration) * 100}%`
         const w = `${((seg.end - seg.start) / duration) * 100}%`
         let bg = 'bg-surface/50' // silence
@@ -105,7 +109,24 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
 
     const handleTimeUpdate = () => {
       if (videoRef.current) {
-        const time = videoRef.current.currentTime
+        let time = videoRef.current.currentTime
+
+        // Seamless skipping over invalid or silence segments
+        if (previewFinalCut && roughCutReq) {
+          const allSegments = roughCutReq.rough_cut.segments
+          const skipSegment = allSegments.find(seg => time >= seg.start && time < seg.end && seg.status !== 'valid')
+          if (skipSegment) {
+            const nextValid = allSegments.find(seg => seg.start >= skipSegment.end && seg.status === 'valid')
+            if (nextValid) {
+              videoRef.current.currentTime = nextValid.start
+              time = nextValid.start
+            } else {
+              videoRef.current.pause()
+              setIsPlaying(false)
+            }
+          }
+        }
+
         setCurrentTime(time)
         onTimeUpdate?.(time)
       }

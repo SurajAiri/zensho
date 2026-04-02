@@ -23,7 +23,16 @@ async def lifespan(app: FastAPI):
         f"Config loaded: default_model={manager.config.default_model}, "
         f"providers={[p.slug for p in manager.config.llm_providers if p.enabled]}"
     )
+
+    # Start the global processing queue worker
+    from app.api.processing_queue import processing_queue
+
+    processing_queue.start()
+
     yield
+
+    # Graceful shutdown
+    await processing_queue.stop()
 
 
 app = FastAPI(

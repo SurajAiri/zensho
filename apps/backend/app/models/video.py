@@ -12,7 +12,8 @@ from app.models.transcribe import TranscriptModel
 
 
 class VideoStatus(Enum):
-    QUEUED = "queued"
+    UNPROCESSED = "unprocessed"  # Never been through the pipeline
+    QUEUED = "queued"            # Sitting in the global processing queue
     PREPROCESSING = "pre_processing"
     TRANSCRIBING = "transcribing"
     ROUGH_CUTTING = "rough_cutting"
@@ -63,8 +64,18 @@ class VideoAssetModel(BaseModel):
     @field_validator("status", mode="before", check_fields=False)
     @classmethod
     def _migrate_status(cls, v: str | VideoStatus) -> str | VideoStatus:
-        if isinstance(v, str) and v == "processing":
-            return "pre_processing"
+        """Migrate legacy status values from older saved project files."""
+        if isinstance(v, str):
+            # Old 'processing' -> new 'pre_processing'
+            if v == "processing":
+                return "pre_processing"
+            # Old default 'queued' (meaning unprocessed) -> 'unprocessed'
+            # NOTE: Only migrate if the video has no transcript/rough_cut data;
+            # we can't know that here, so we map conservatively.
+            # Any video that is truly queued in the live queue will be
+            # overridden by the queue overlay at the API layer.
+            if v == "queued":
+                return "unprocessed"
         return v
 
     # --- Media metadata (populated by probe()) ---
@@ -74,7 +85,7 @@ class VideoAssetModel(BaseModel):
     duration: float | None = None  # total video duration in seconds
     type: VideoType = VideoType.FACECAM
 
-    status: VideoStatus = VideoStatus.QUEUED
+    status: VideoStatus = VideoStatus.UNPROCESSED
     error_message: str | None = None  # populated when status == FAILED
     transcript: TranscriptModel | None = None
     rough_cut_ai: RoughCutModel | None = None

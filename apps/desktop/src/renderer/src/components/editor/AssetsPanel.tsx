@@ -22,11 +22,27 @@ const statusBadgeClasses: Record<string, string> = {
 }
 
 function formatStatus(status: string): string {
-  if (!status || status === 'queued') return 'Unprocessed'
-  return status
-    .split('_')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ')
+  switch (status) {
+    case 'unprocessed':
+      return 'Unprocessed'
+    case 'queued':
+      return 'Queued'
+    case 'pre_processing':
+      return 'Pre Processing'
+    case 'transcribing':
+      return 'Transcribing'
+    case 'rough_cutting':
+      return 'Rough Cutting'
+    case 'completed':
+      return 'Completed'
+    case 'failed':
+      return 'Failed'
+    default:
+      return status
+        .split('_')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ')
+  }
 }
 
 export function AssetsPanel({
@@ -41,7 +57,7 @@ export function AssetsPanel({
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
-  
+
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
   const [draftModel, setDraftModel] = useState<string | null>(null)
   const [availableModels, setAvailableModels] = useState<AvailableModelGroup[]>([])
@@ -59,7 +75,7 @@ export function AssetsPanel({
     api
       .listModels()
       .then((res) => {
-        setSelectedModel(current => current || res.default_model)
+        setSelectedModel((current) => current || res.default_model)
         setAvailableModels(res.available_models)
       })
       .catch(console.error)
@@ -404,6 +420,39 @@ export function AssetsPanel({
         </div>
       </div>
 
+      {/* Processing banner — shown when any video is queued or in-pipeline */}
+      {(() => {
+        if (!projectStatus) return null
+        const activeStates = new Set(['queued', 'pre_processing', 'transcribing', 'rough_cutting'])
+        const activeVideos = projectStatus.videos.filter((v) => activeStates.has(v.status))
+        if (activeVideos.length === 0) return null
+        const processingNow = activeVideos.filter((v) => v.status !== 'queued')
+        const queuedOnly = activeVideos.filter((v) => v.status === 'queued')
+        return (
+          <div className="mb-4 flex items-center gap-3 rounded-2xl bg-warning/8 border border-warning/20 px-4 py-3">
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning opacity-50" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-warning" />
+            </span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-semibold text-warning">
+                {processingNow.length > 0
+                  ? `Processing ${processingNow.length} video${processingNow.length > 1 ? 's' : ''}…`
+                  : `${queuedOnly.length} video${queuedOnly.length > 1 ? 's' : ''} queued`}
+              </p>
+              {queuedOnly.length > 0 && processingNow.length > 0 && (
+                <p className="text-[11px] text-warning/70 mt-0.5">
+                  {queuedOnly.length} more in queue
+                </p>
+              )}
+            </div>
+            <span className="text-[11px] font-mono text-warning/60 shrink-0">
+              {activeVideos.length} / {projectStatus.videos.length}
+            </span>
+          </div>
+        )
+      })()}
+
       <div className="flex flex-col gap-3 relative z-10">
         {project.video_orders.length === 0 ? (
           <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-white/10 bg-surface/30">
@@ -412,11 +461,18 @@ export function AssetsPanel({
         ) : (
           project.video_orders.map((videoId, index) => {
             const video = project.videos[videoId]
-            // Check live status if available
+            // Live status from polling (has queue overlay from backend)
             const liveVideoInfo = projectStatus?.videos.find((v) => v.video_id === videoId)
-            const statusStr = liveVideoInfo?.status || video.status
+            // Prefer live status (reflects queue state), fall back to stored status
+            const statusStr = liveVideoInfo?.status ?? video.status
+            const queuePosition = liveVideoInfo?.queue_position ?? null
             const tone = getStatusTone(statusStr)
             const isActive = activeVideoId === videoId
+            // A video is "unprocessed" if it's never gone through the pipeline
+            const isUnprocessed = statusStr === 'unprocessed'
+            // A video that can be re-processed (has prior results)
+            const isReprocessable =
+              statusStr === 'completed' || statusStr === 'failed'
 
             return (
               <div
@@ -451,75 +507,81 @@ export function AssetsPanel({
                     : 'bg-surface/40 hover:bg-surface border-white/5 hover:border-white/10'
                 } ${draggedItemIndex === index ? 'opacity-50 scale-95' : ''}`}
               >
-                <div className={`flex flex-1 items-center gap-4 min-w-0 ${video.enabled === false ? 'opacity-75 grayscale-[0.5]' : ''}`}>
-
-                {/* Order Controls */}
-                <div className="flex flex-col gap-1 px-1 relative z-20">
-                  <button
-                    onClick={(e) => handleMoveUp(index, e)}
-                    disabled={index === 0}
-                    className="text-content-muted hover:text-content disabled:opacity-20"
-                  >
-                    <svg
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
+                <div
+                  className={`flex flex-1 items-center gap-4 min-w-0 ${video.enabled === false ? 'opacity-75 grayscale-[0.5]' : ''}`}
+                >
+                  {/* Order Controls */}
+                  <div className="flex flex-col gap-1 px-1 relative z-20">
+                    <button
+                      onClick={(e) => handleMoveUp(index, e)}
+                      disabled={index === 0}
+                      className="text-content-muted hover:text-content disabled:opacity-20"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
-                    </svg>
-                  </button>
-                  <button
-                    onClick={(e) => handleMoveDown(index, e)}
-                    disabled={index === project.video_orders.length - 1}
-                    className="text-content-muted hover:text-content disabled:opacity-20"
-                  >
-                    <svg
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
+                      <svg
+                        className="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={(e) => handleMoveDown(index, e)}
+                      disabled={index === project.video_orders.length - 1}
+                      className="text-content-muted hover:text-content disabled:opacity-20"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Thumbnail placeholder */}
-                <div className="relative flex h-16 w-24 shrink-0 items-center justify-center rounded-lg bg-base overflow-hidden border border-white/10">
-                  <span className="text-[10px] text-content-muted font-medium uppercase relative z-10">
-                    {video.type}
-                  </span>
-                  <video
-                    src={window.desktopApi.getVideoFileUrl(video.path)}
-                    className="absolute inset-0 h-full w-full object-cover opacity-40 mix-blend-screen"
-                    preload="metadata"
-                  />
-                </div>
-
-                {/* Info */}
-                <div className="flex flex-1 flex-col justify-center min-w-0">
-                  <h3 className="truncate text-[14px] font-semibold text-content">{video.name}</h3>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[9px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
-                    >
-                      {formatStatus(statusStr)}
-                    </span>
-                    {video.enabled === false && (
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-content-muted/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-content-muted">
-                        Disabled
-                      </span>
-                    )}
-                    {video.duration ? (
-                      <span className="text-[11px] text-content-muted">
-                        {Math.round(video.duration)}s
-                      </span>
-                    ) : null}
+                      <svg
+                        className="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
                   </div>
-                </div>
+
+                  {/* Thumbnail placeholder */}
+                  <div className="relative flex h-16 w-24 shrink-0 items-center justify-center rounded-lg bg-base overflow-hidden border border-white/10">
+                    <span className="text-[10px] text-content-muted font-medium uppercase relative z-10">
+                      {video.type}
+                    </span>
+                    <video
+                      src={window.desktopApi.getVideoFileUrl(video.path)}
+                      className="absolute inset-0 h-full w-full object-cover opacity-40 mix-blend-screen"
+                      preload="metadata"
+                    />
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex flex-1 flex-col justify-center min-w-0">
+                    <h3 className="truncate text-[14px] font-semibold text-content">
+                      {video.name}
+                    </h3>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[9px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
+                      >
+                        {formatStatus(statusStr)}
+                        {queuePosition !== null && (
+                          <span className="ml-1 opacity-70">#{queuePosition + 1}</span>
+                        )}
+                      </span>
+                      {video.enabled === false && (
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-content-muted/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-content-muted">
+                          Disabled
+                        </span>
+                      )}
+                      {video.duration ? (
+                        <span className="text-[11px] text-content-muted">
+                          {Math.round(video.duration)}s
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Actions (Three-dot menu) */}
@@ -575,7 +637,8 @@ export function AssetsPanel({
                       >
                         Set to {video.type === 'facecam' ? 'Screencast' : 'Facecam'}
                       </button>
-                      {statusStr === 'queued' || statusStr === 'failed' || !statusStr ? (
+                      {isUnprocessed || statusStr === 'failed' ? (
+                        // Never processed or previously failed — offer initial processing
                         <button
                           onClick={async (e) => {
                             setOpenDropdownId(null)
@@ -586,11 +649,18 @@ export function AssetsPanel({
                             }
                             setIsProcessing(true)
                             try {
-                              await api.processVideo(project.id, videoId, selectedModel || undefined)
-                              toast.success('Started processing video')
+                              await api.processVideo(
+                                project.id,
+                                videoId,
+                                selectedModel || undefined
+                              )
+                              // Start polling so the queued status is reflected
                               onProjectUpdated()
+                              toast.success('Video added to processing queue')
                             } catch (err) {
-                              toast.error(err instanceof Error ? err.message : 'Failed to start processing')
+                              toast.error(
+                                err instanceof Error ? err.message : 'Failed to queue video'
+                              )
                             } finally {
                               setIsProcessing(false)
                             }
@@ -599,13 +669,14 @@ export function AssetsPanel({
                         >
                           Process Video
                         </button>
-                      ) : (
+                      ) : isReprocessable ? (
+                        // Already completed (or will be) — offer force reprocess dialog
                         <button
                           onClick={async (e) => {
                             setOpenDropdownId(null)
                             if (video.enabled === false) {
-                                toast.success('Automatically enabling video')
-                                await api.updateVideo(project.id, videoId, { enabled: true })
+                              toast.success('Automatically enabling video')
+                              await api.updateVideo(project.id, videoId, { enabled: true })
                             }
                             handleProcessVideo(videoId, e)
                           }}
@@ -613,7 +684,7 @@ export function AssetsPanel({
                         >
                           Force Reprocess
                         </button>
-                      )}
+                      ) : null}
                       <button
                         onClick={(e) => {
                           setOpenDropdownId(null)
@@ -715,52 +786,71 @@ export function AssetsPanel({
           document.body
         )}
       {/* LLM Model Selection Dialog */}
-      {isModelDialogOpen && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
-             onClick={() => setIsModelDialogOpen(false)}>
-          <div className="w-full max-w-lg rounded-[2rem] bg-surface/95 p-8 shadow-2xl border border-white/10"
-               onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-xl font-bold text-content mb-2">Change LLM Model</h3>
-            <p className="text-sm text-content-muted mb-6">Select a language model to power the AI Rough Cut process for this project.</p>
-            
-            <div className="space-y-4 max-h-[40vh] overflow-y-auto custom-scrollbar mb-6 pr-2">
-              {availableModels.map(group => (
-                <div key={group.provider} className="space-y-2">
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted/70 pl-2">{group.provider}</h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    {group.models.map(m => (
-                      <label key={m} className="flex items-center gap-3 p-3 rounded-xl border border-white/5 hover:bg-white/5 cursor-pointer transition-colors has-[:checked]:border-brand-medium/50 has-[:checked]:bg-brand-medium/10">
-                        <input type="radio" name="llm-model" checked={draftModel === m} onChange={() => setDraftModel(m)} className="accent-brand-medium w-4 h-4 shrink-0" />
-                        <span className="text-sm font-medium text-content break-words min-w-0">{m}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            
-            <div className="flex justify-end gap-3">
-              <button 
-                onClick={() => setIsModelDialogOpen(false)} 
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-content-muted hover:bg-base hover:text-content transition-colors"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={() => {
-                  if (draftModel) setSelectedModel(draftModel);
-                  setIsModelDialogOpen(false);
-                }} 
-                className="rounded-xl bg-brand-medium px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-medium/90 transition-all hover:shadow-glow"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {isModelDialogOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+            onClick={() => setIsModelDialogOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg rounded-[2rem] bg-surface/95 p-8 shadow-2xl border border-white/10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-xl font-bold text-content mb-2">Change LLM Model</h3>
+              <p className="text-sm text-content-muted mb-6">
+                Select a language model to power the AI Rough Cut process for this project.
+              </p>
 
+              <div className="space-y-4 max-h-[40vh] overflow-y-auto custom-scrollbar mb-6 pr-2">
+                {availableModels.map((group) => (
+                  <div key={group.provider} className="space-y-2">
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-content-muted/70 pl-2">
+                      {group.provider}
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      {group.models.map((m) => (
+                        <label
+                          key={m}
+                          className="flex items-center gap-3 p-3 rounded-xl border border-white/5 hover:bg-white/5 cursor-pointer transition-colors has-[:checked]:border-brand-medium/50 has-[:checked]:bg-brand-medium/10"
+                        >
+                          <input
+                            type="radio"
+                            name="llm-model"
+                            checked={draftModel === m}
+                            onChange={() => setDraftModel(m)}
+                            className="accent-brand-medium w-4 h-4 shrink-0"
+                          />
+                          <span className="text-sm font-medium text-content break-words min-w-0">
+                            {m}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setIsModelDialogOpen(false)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold text-content-muted hover:bg-base hover:text-content transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    if (draftModel) setSelectedModel(draftModel)
+                    setIsModelDialogOpen(false)
+                  }}
+                  className="rounded-xl bg-brand-medium px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-medium/90 transition-all hover:shadow-glow"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

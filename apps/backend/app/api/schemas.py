@@ -58,6 +58,7 @@ class VideoStatusInfo(BaseModel):
     status: str
     error_message: str | None = None
     enabled: bool = True
+    queue_position: int | None = None  # 0-based position in the pending queue; None if not queued
 
 
 class ExportStatusInfo(BaseModel):

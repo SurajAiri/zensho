@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '@renderer/lib/api'
@@ -17,11 +17,34 @@ const statusBadgeClasses: Record<string, string> = {
   info: 'bg-info/15 text-info'
 }
 
-function formatStatus(status: string): string {
-  return status
-    .split('_')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ')
+/** Human-readable label for every project display status. */
+function formatProjectStatus(status: string): string {
+  switch (status) {
+    case 'created':
+      return 'Created'
+    case 'queued':
+      return 'Queued'
+    case 'processing_videos':
+      return 'Processing'
+    case 'in_progress':
+      return 'In Progress'
+    case 'completed':
+      return 'Completed'
+    case 'failed':
+      return 'Failed'
+    case 'failed_assets':
+      return 'Asset Failed'
+    default:
+      return status
+        .split('_')
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+        .join(' ')
+  }
+}
+
+/** True when a project status means we should keep polling. */
+function isActiveStatus(status: string): boolean {
+  return status === 'processing_videos' || status === 'queued' || status === 'in_progress'
 }
 
 export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): React.JSX.Element {
@@ -35,50 +58,89 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
 
-  const loadProjects = async (): Promise<void> => {
-    setLoading(true)
+  // Whether any project is actively processing (drives auto-poll)
+  const [hasActiveProcessing, setHasActiveProcessing] = useState(false)
+  const pollingTimerRef = useRef<number | undefined>(undefined)
+  const isPollingActiveRef = useRef(false)
 
+  const refreshProjects = async (showLoading = false): Promise<void> => {
+    if (showLoading) setLoading(true)
     try {
       const response = await api.listProjects()
       const sorted = response.sort(
         (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
       )
       setProjects(sorted)
+
+      // Drive polling based on whether any project needs it
+      const anyActive = sorted.some((p) => isActiveStatus(p.status))
+      setHasActiveProcessing(anyActive)
     } catch (fetchError) {
       toast.error(fetchError instanceof Error ? fetchError.message : 'Could not load projects')
     } finally {
-      setLoading(false)
+      if (showLoading) setLoading(false)
     }
   }
 
+  // Initial load
   useEffect(() => {
-    void loadProjects()
+    void refreshProjects(true)
   }, [])
 
+  // Auto-poll while any project is actively processing
   useEffect(() => {
-    const handleClickOutside = () => setOpenDropdownId(null)
+    if (!hasActiveProcessing) {
+      // Clear any existing timer if nothing is processing
+      if (pollingTimerRef.current !== undefined) {
+        window.clearTimeout(pollingTimerRef.current)
+        pollingTimerRef.current = undefined
+      }
+      isPollingActiveRef.current = false
+      return
+    }
+
+    if (isPollingActiveRef.current) return // already running
+    isPollingActiveRef.current = true
+
+    const poll = (): void => {
+      pollingTimerRef.current = window.setTimeout(async () => {
+        await refreshProjects(false)
+        // Schedule next tick only if still active
+        if (isPollingActiveRef.current) {
+          poll()
+        }
+      }, 3000)
+    }
+
+    poll()
+
+    return () => {
+      isPollingActiveRef.current = false
+      if (pollingTimerRef.current !== undefined) {
+        window.clearTimeout(pollingTimerRef.current)
+        pollingTimerRef.current = undefined
+      }
+    }
+  }, [hasActiveProcessing])
+
+  // Close dropdowns on outside click
+  useEffect(() => {
+    const handleClickOutside = (): void => setOpenDropdownId(null)
     window.addEventListener('click', handleClickOutside)
     return () => window.removeEventListener('click', handleClickOutside)
   }, [])
 
+  // ESC closes dialog
   useEffect(() => {
-    if (!isDialogOpen) {
-      return
-    }
-
+    if (!isDialogOpen) return
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !isSaving) {
-        setIsDialogOpen(false)
-      }
+      if (event.key === 'Escape' && !isSaving) setIsDialogOpen(false)
     }
-
     window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-    }
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [isDialogOpen, isSaving])
 
-  const handleEditClick = (project: ProjectSummary) => {
+  const handleEditClick = (project: ProjectSummary): void => {
     setDialogMode('edit')
     setEditProjectId(project.id)
     setName(project.name)
@@ -86,12 +148,13 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
     setIsDialogOpen(true)
   }
 
-  const handleDeleteProject = async (projectId: string) => {
-    if (!confirm('Are you sure you want to delete this project? This action cannot be undone.')) return
+  const handleDeleteProject = async (projectId: string): Promise<void> => {
+    if (!confirm('Are you sure you want to delete this project? This action cannot be undone.'))
+      return
     try {
       await api.deleteProject(projectId)
       toast.success('Project deleted successfully')
-      await loadProjects()
+      await refreshProjects(false)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete project')
     }
@@ -106,7 +169,6 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
     }
 
     setIsSaving(true)
-
     try {
       if (dialogMode === 'create') {
         await api.createProject({
@@ -124,7 +186,7 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
       setName('')
       setDescription('')
       setIsDialogOpen(false)
-      await loadProjects()
+      await refreshProjects(false)
     } catch (saveError) {
       toast.error(saveError instanceof Error ? saveError.message : 'Project save failed')
     } finally {
@@ -137,17 +199,25 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
       <header className="rounded-3xl bg-surface/50 p-6 shadow-elevated border border-white/5 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-content">
-              Projects
-            </h1>
+            <h1 className="text-3xl font-bold tracking-tight text-content">Projects</h1>
             <p className="mt-1.5 text-[15px] text-content-muted">
               Keep it simple: create a project or open an existing one.
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {/* Global processing indicator */}
+            {hasActiveProcessing && (
+              <div className="flex items-center gap-2 rounded-xl bg-warning/10 border border-warning/20 px-3 py-2">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-warning" />
+                </span>
+                <span className="text-[12px] font-semibold text-warning">Processing</span>
+              </div>
+            )}
             <button
               type="button"
-              onClick={() => void loadProjects()}
+              onClick={() => void refreshProjects(true)}
               className="rounded-xl bg-elevated/70 px-4 py-2.5 text-[13px] font-semibold text-content transition-colors duration-200 hover:bg-muted shadow-sm border border-white/10"
             >
               Refresh
@@ -164,6 +234,7 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
       </header>
 
       <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {/* New Project card */}
         <button
           type="button"
           onClick={() => {
@@ -193,31 +264,61 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
         ) : (
           projects.map((project, index) => {
             const tone = getStatusTone(project.status)
+            const isProcessing = project.status === 'processing_videos'
+            const hasFailed = project.status === 'failed_assets' || project.failed_count > 0
+
             return (
               <article
                 key={project.id}
                 onClick={() => onOpenProject(project.id)}
                 style={{ animationDelay: `${index * 50}ms` }}
-                className="group relative flex h-[160px] cursor-pointer flex-col rounded-3xl bg-surface/60 p-5 shadow-panel border border-white/5 transition-all duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-elevated hover:border-white/10 fade-in-up"
+                className={`group relative flex h-[160px] cursor-pointer flex-col rounded-3xl bg-surface/60 p-5 shadow-panel border transition-all duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-elevated fade-in-up ${
+                  isProcessing
+                    ? 'border-warning/20 hover:border-warning/30'
+                    : 'border-white/5 hover:border-white/10'
+                }`}
               >
+                {/* Subtle processing glow on the card */}
+                {isProcessing && (
+                  <div className="pointer-events-none absolute inset-0 rounded-3xl bg-warning/[0.03]" />
+                )}
+
                 <div className="flex items-start justify-between gap-3 relative">
                   <h3 className="line-clamp-1 text-[17px] font-bold text-content flex-1">
                     {project.name}
                   </h3>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
-                    >
-                      {formatStatus(project.status)}
-                    </span>
+                    {/* Status badge */}
+                    <div className="flex items-center gap-1.5">
+                      {isProcessing && (
+                        <span className="relative flex h-2 w-2 shrink-0">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-warning opacity-60" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-warning" />
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wider font-bold ${statusBadgeClasses[tone]}`}
+                      >
+                        {formatProjectStatus(project.status)}
+                      </span>
+                    </div>
+
+                    {/* Three-dot menu */}
                     <div className="relative" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        onClick={() => setOpenDropdownId(openDropdownId === project.id ? null : project.id)}
+                        onClick={() =>
+                          setOpenDropdownId(openDropdownId === project.id ? null : project.id)
+                        }
                         className="p-1 -ml-1 text-content-muted hover:text-content hover:bg-white/10 rounded-lg transition-colors"
                       >
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
+                          />
                         </svg>
                       </button>
                       {openDropdownId === project.id && (
@@ -245,13 +346,27 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
                     </div>
                   </div>
                 </div>
+
                 <p className="mt-2 line-clamp-2 text-[14px] text-content-muted leading-relaxed flex-1">
                   {project.description || 'No description provided.'}
                 </p>
+
                 <div className="mt-auto pt-4 flex flex-wrap items-center gap-2">
                   <span className="rounded-lg bg-base/80 px-2.5 py-1 text-[12px] font-medium text-content-muted shadow-sm border border-white/5">
                     Videos: <span className="text-content">{project.video_count}</span>
                   </span>
+                  {/* Processing count chip */}
+                  {project.processing_count > 0 && (
+                    <span className="rounded-lg bg-warning/10 border border-warning/20 px-2.5 py-1 text-[12px] font-medium text-warning">
+                      {project.processing_count} processing
+                    </span>
+                  )}
+                  {/* Failed count chip (only when not currently processing) */}
+                  {!isProcessing && hasFailed && project.failed_count > 0 && (
+                    <span className="rounded-lg bg-danger/10 border border-danger/20 px-2.5 py-1 text-[12px] font-medium text-danger">
+                      {project.failed_count} failed
+                    </span>
+                  )}
                   <span className="rounded-lg bg-base/80 px-2.5 py-1 text-[12px] font-mono text-content-muted/80 shadow-sm border border-white/5">
                     {project.id.slice(0, 8)}
                   </span>
@@ -262,13 +377,12 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
         )}
       </section>
 
+      {/* Create / Edit dialog */}
       {isDialogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm transition-opacity duration-300"
           onClick={() => {
-            if (!isSaving) {
-              setIsDialogOpen(false)
-            }
+            if (!isSaving) setIsDialogOpen(false)
           }}
         >
           <div
@@ -281,7 +395,9 @@ export function HomeScreen({ onGoToSettings, onOpenProject }: HomeScreenProps): 
                   {dialogMode === 'create' ? 'Create Project' : 'Edit Project'}
                 </h2>
                 <p className="mt-1 text-sm text-content-muted">
-                  {dialogMode === 'create' ? 'Give your new workspace a name.' : 'Update your project details.'}
+                  {dialogMode === 'create'
+                    ? 'Give your new workspace a name.'
+                    : 'Update your project details.'}
                 </p>
               </div>
             </div>

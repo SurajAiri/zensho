@@ -33,16 +33,20 @@ export function ProjectEditorScreen({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [pendingSeek, setPendingSeek] = useState<number | null>(null)
+  const [previewFinalCut, setPreviewFinalCut] = useState(false)
+  const [projectVersion, setProjectVersion] = useState(0)
 
   // Load project logic
   const loadProject = async (): Promise<void> => {
     try {
       const data = await api.getProject(projectId)
       setProject(data)
+      setProjectVersion((v) => v + 1)
 
-      // Automatically determine if we need to poll
+      // Poll while any video is actively queued or being processed
+      const processingStates = new Set(['queued', 'pre_processing', 'transcribing', 'rough_cutting'])
       const hasProcessingVideos = Object.values(data.videos).some(
-        (v) => v.status !== 'completed' && v.status !== 'failed'
+        (v) => processingStates.has(v.status)
       )
       const hasProcessingExports = Object.values(data.exports || {}).some(
         (e) => e.status === 'processing'
@@ -90,8 +94,9 @@ export function ProjectEditorScreen({
             return prev
           })
 
+          const activeStates = new Set(['queued', 'pre_processing', 'transcribing', 'rough_cutting'])
           const stillProcessingVideos = statusData.videos.some(
-            (v) => v.status !== 'completed' && v.status !== 'failed' && v.status !== 'ready'
+            (v) => activeStates.has(v.status)
           )
           const stillProcessingExports = (statusData.exports || []).some(
             (e) => e.status === 'processing'
@@ -262,6 +267,7 @@ export function ProjectEditorScreen({
                       activeVideoId={activeVideoId}
                       onSeek={handleSeek}
                       onProjectUpdated={loadProject}
+                      projectVersion={projectVersion}
                     />
                   )}
                   {activeStep === 'export' && (
@@ -289,6 +295,8 @@ export function ProjectEditorScreen({
                             onDurationChange={setDuration}
                             pendingSeek={pendingSeek}
                             onPendingSeekComplete={() => setPendingSeek(null)}
+                            previewFinalCut={previewFinalCut}
+                            projectVersion={projectVersion}
                           />
                         ) : (
                           <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-surface/50 border border-white/5 text-sm text-content-muted">
@@ -322,6 +330,9 @@ export function ProjectEditorScreen({
                       duration={duration}
                       onSeek={handleSeek}
                       onSelectVideo={handleVideoSelect}
+                      previewFinalCut={previewFinalCut}
+                      onTogglePreviewFinalCut={() => setPreviewFinalCut(!previewFinalCut)}
+                      projectVersion={projectVersion}
                     />
                   </Panel>
                 </>

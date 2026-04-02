@@ -38,3 +38,52 @@ When a video initiates processing:
 ## 4. OpenTimelineIO Exporters
 Zensho enables non-destructive workflows using `opentimelineio`.
 Instead of forcing a permanent MP4 render, the `DaVinciResolveExporter` maps the JSON segments into `otio.schema.Track` events with proper `TimeRange` clipping representing the physical media on disk. Once rendered as an `.otio` file, a user simply drag-and-drops it into DaVinci Resolve with all cuts fully editable.
+
+
+## Processing Pipeline
+
+```
+┌──────────────┐
+│  Video File  │
+└──────┬───────┘
+       │
+       ▼
+┌──────────────────┐   ffmpeg -vn -ac 1 -ar 16000 -c:a libopus
+│  Extract Audio   │──────────────────────────────────────────▶ .opus
+└──────┬───────────┘
+       │
+       ▼
+┌──────────────────┐   Deepgram Nova-3 (word-level timestamps)
+│  Transcribe      │──────────────────────────────────────────▶ TranscriptModel
+└──────┬───────────┘
+       │
+       ▼
+┌──────────────────┐   LLM (LiteLLM → Groq) removes bad takes/fillers
+│  Rough Cut (AI)  │   LCS alignment maps refined text → original timestamps
+│                  │──────────────────────────────────────────▶ RoughCutModel
+└──────┬───────────┘                                             (rough_cut_ai)
+       │
+       ▼
+┌──────────────────┐   Optional: user edits segments via API
+│  Human Review    │   Edits stored in rough_cut_human (deep copy of AI cut)
+│  (via API)       │   Reset → clears rough_cut_human, AI cut intact
+└──────┬───────────┘
+       │
+       ▼
+┌──────────────────┐   Word-boundary snapping (preprocessor)
+│  Pre-process     │   Snaps cut points to nearest word-end within tolerance
+└──────┬───────────┘
+       │
+       ▼
+┌──────────────────┐
+│  Export          │──▶ Preview MP4 (720p, ultrafast, CRF 35)
+│                  │──▶ Final MP4 (full-res, slow, CRF 18)
+│                  │──▶ DaVinci Resolve (OTIO + FCP XML)
+└──────────────────┘
+```
+
+### Export Priority
+
+All exporters respect: **`rough_cut_human ?? rough_cut_ai`**
+
+If the user has edited segments, their version is used. Otherwise the AI version is used. This is checked per-video, so some videos in a project can have human edits while others use the AI cut.

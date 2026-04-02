@@ -3,7 +3,7 @@ from pathlib import Path
 IS_DEV = True  # whether we're in development mode (enables extra logging, etc.)
 
 APP_NAME = "Zensho"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.2.5"
 
 # Unified working directory — all app state lives here (both CLI and API)
 WORKING_DIR = Path("artifacts/workspace") if IS_DEV else Path.home() / ".zensho"

@@ -1,3 +1,5 @@
+from app.utils.constants import IS_DEV
+from app.utils.constants import APP_VERSION
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -57,7 +59,7 @@ app.include_router(config_router)
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": APP_VERSION, "is_dev": IS_DEV}
 
 
 @app.get("/")

@@ -50,7 +50,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   baseUrl: BASE_URL,
-  health: (): Promise<{ status: string }> => request('/health'),
+  health: (): Promise<{ status: string; version: string; is_dev: boolean }> => request('/health'),
 
   listProjects: (): Promise<ProjectSummary[]> => request('/api/projects'),
   getProject: (projectId: string): Promise<ProjectDetail> => request(`/api/projects/${projectId}`),
@@ -78,7 +78,11 @@ export const api = {
   getProjectStatus: (projectId: string): Promise<ProjectStatusResponse> =>
     request(`/api/projects/${projectId}/status`),
 
-  processProject: (projectId: string, model?: string, force_type?: string): Promise<{ message: string }> => {
+  processProject: (
+    projectId: string,
+    model?: string,
+    force_type?: string
+  ): Promise<{ message: string }> => {
     const url = new URL(`${BASE_URL}/api/projects/${projectId}/process`)
     if (model) url.searchParams.append('model', model)
     if (force_type) url.searchParams.append('force_type', force_type)

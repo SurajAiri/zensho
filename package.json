@@ -1,7 +1,7 @@
 {
   "name": "zensho",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.4.0",
   "scripts": {
     "dev": "pnpm --filter @demo/desktop dev",
     "desktop": "pnpm --filter @demo/desktop dev",

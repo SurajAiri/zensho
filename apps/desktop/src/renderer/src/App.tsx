@@ -9,10 +9,17 @@ import { ProjectEditorScreen } from '@renderer/pages/ProjectEditorScreen'
 type ScreenName = 'projects' | 'settings' | 'project-edit'
 type HealthStatus = 'checking' | 'healthy' | 'offline'
 
+interface BackendInfo {
+  status: string
+  version: string
+  is_dev: boolean
+}
+
 function App(): React.JSX.Element {
   const [activeScreen, setActiveScreen] = useState<ScreenName>('projects')
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [healthStatus, setHealthStatus] = useState<HealthStatus>('checking')
+  const [backendInfo, setBackendInfo] = useState<BackendInfo>()
 
   useEffect(() => {
     let active = true
@@ -22,7 +29,8 @@ function App(): React.JSX.Element {
       if (!active) return
 
       try {
-        await api.health()
+        const health = await api.health()
+        setBackendInfo(health)
         if (active) {
           setHealthStatus('healthy')
           timer = window.setTimeout(poll, 10000)
@@ -170,14 +178,16 @@ function App(): React.JSX.Element {
 
         <div className="mt-auto rounded-2xl bg-base/60 border border-white/5 p-4 shadow-panel backdrop-blur-md">
           <div className="mb-3 text-[10px] font-bold uppercase tracking-widest text-content-muted/70">
-            Backend
+            Backend {backendInfo?.version}
           </div>
           <div className="flex items-center gap-3">
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-40"></span>
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
             </span>
-            <span className="text-sm font-medium text-content/90">Connected</span>
+            <span className="text-sm font-medium text-content/90">
+              Connected {backendInfo?.is_dev ? 'DEV' : ''}
+            </span>
           </div>
           <div
             className="mt-2 truncate text-[11px] font-mono text-content-muted/50"

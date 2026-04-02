@@ -1,5 +1,8 @@
 <div align="center">
-  <h1>🎬 Zensho</h1>
+  <h1 style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+    <img src="apps/desktop/resources/logo.png" height="70" alt="Zensho Logo" />
+    <span>Zensho</span>
+  </h1>
   <p><strong>The Next-Generation AI-Powered Desktop Video Editor</strong></p>
   <p>Automate your rough cuts, empower your human review, and export seamlessly.</p>
 </div>
@@ -12,7 +15,7 @@ Zensho is a professional-grade, privacy-first desktop application designed to br
 
 Built as an **Electron app** with a robust **Python/FastAPI native backend**, Zensho delivers the high performance of a local native application while retaining full control over your media.
 
-### 📸 Interface Highlights
+### Interface Highlights
 
 |                              Projects & Assets                               |                           Video Editor (Segment View)                           |
 | :--------------------------------------------------------------------------: | :-----------------------------------------------------------------------------: |
@@ -34,7 +37,7 @@ Built as an **Electron app** with a robust **Python/FastAPI native backend**, Ze
 
 ---
 
-## 🏗 Tech Stack
+## Tech Stack
 
 Zensho leverages a modern, dual-environment architecture:
 

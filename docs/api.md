@@ -42,7 +42,7 @@ uv run apps/backend/main.py
 }
 ```
 
-## 🎥 2. Asset & Media Processing
+## 2. Asset & Media Processing
 
 ### `POST /api/projects/{project_id}/videos`
 
@@ -79,7 +79,7 @@ uv run apps/backend/main.py
 }
 ```
 
-## 🎞 3. Render Pipeline
+## 3. Render Pipeline
 
 ### `POST /api/projects/{project_id}/export/davinci`
 
@@ -90,7 +90,7 @@ uv run apps/backend/main.py
 
 **Description:** Downloads fully built physical timeline or MP4 binaries from completed background jobs. Triggers `FileResponse`.
 
-## ⚙️ 4. Local App Configuration
+## 4. Local App Configuration
 
 ### `GET /api/config/env/status`
 

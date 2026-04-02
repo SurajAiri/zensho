@@ -2,7 +2,7 @@
 
 This guide will walk you through compiling Zensho from source, running standard development checks, and submitting high-quality code.
 
-## 🛠 Prerequisites
+## Prerequisites
 
 Ensure you have the following toolchains installed globally:
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 
+import logoSrc from '../../../resources/logo.png'
+
 import { api } from '@renderer/lib/api'
 import { HomeScreen } from '@renderer/pages/HomeScreen'
 import { SettingsScreen } from '@renderer/pages/SettingsScreen'
@@ -78,7 +80,7 @@ function App(): React.JSX.Element {
 
         <div className="relative z-10 flex flex-col items-center justify-center fade-in-up">
           <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-surface/50 border border-white/10 shadow-2xl backdrop-blur-xl mb-6">
-            <span className="text-4xl font-light text-content">Z</span>
+            <img src={logoSrc} alt="Zensho Logo" className="h-[80%] w-[80%] object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-content">Zensho</h1>
           <p className="mt-2 text-sm text-content-muted">

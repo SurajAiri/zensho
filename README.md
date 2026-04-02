@@ -78,6 +78,7 @@ cd zensho
 
 # 2. Install workspace dependencies
 pnpm install
+cd apps/backend && uv sync && cd ../..
 
 # 3. Start the application (Frontend + Backend sequentially)
 pnpm dev

@@ -167,9 +167,18 @@ function main(): void {
       // certifi ships its own CA bundle (cacert.pem) that must be present.
       '--collect-data',
       'certifi',
-      // tiktoken needs its encoding data files.
-      '--collect-data',
+      // tiktoken needs its encoding data files and extensions plugin.
+      '--copy-metadata',
       'tiktoken',
+      '--collect-all',
+      'tiktoken',
+      '--collect-all',
+      'tiktoken_ext',
+      // opentimelineio needs plugin_manifest.json and dynamic adapters
+      '--collect-all',
+      'opentimelineio',
+      '--collect-all',
+      'opentimelineio_plugins',
       entrypoint
     ],
     backendDir

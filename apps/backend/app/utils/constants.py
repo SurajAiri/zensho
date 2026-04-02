@@ -12,6 +12,7 @@ APP_VERSION = "0.2.5"
 
 # Unified working directory — all app state lives here (both CLI and API)
 WORKING_DIR = Path("artifacts/workspace") if IS_DEV else Path.home() / ".zensho"
+# WORKING_DIR = Path.home() / ".zensho"
 CACHE_DIR_PATH = WORKING_DIR / "cache"
 ENV_FILE_PATH = WORKING_DIR / ".env"
 CONFIG_FILE_PATH = WORKING_DIR / "config.json"

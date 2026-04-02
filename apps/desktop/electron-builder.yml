@@ -13,6 +13,11 @@ files:
   - out/**/*
   - resources/**/*
   - '!out/**/*.map' # strip source maps from production
+  - 'node_modules/ffmpeg-static/ffmpeg' # Force inclusion of the dynamically downloaded binary
+
+asarUnpack:
+  - "**/node_modules/ffmpeg-static/**/*"
+  - "**/node_modules/ffprobe-static/**/*"
 
 # Bundle the PyInstaller output next to the app
 extraResources:

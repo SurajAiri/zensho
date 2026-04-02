@@ -1,4 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
+import ffmpegPath from 'ffmpeg-static'
+import ffprobePath from 'ffprobe-static'
 import { spawn, ChildProcess } from 'child_process'
 import http from 'http'
 import net from 'net'
@@ -180,8 +182,19 @@ function resolvePythonCommand(): { command: string; prefixArgs: string[] } {
 function spawnBackend(port: number): void {
   if (backendProcess) return
 
+  const getBinaryPathDir = (binPath: string | null) => {
+    if (!binPath) return ''
+    const resolvedPath = app.isPackaged ? binPath.replace('app.asar', 'app.asar.unpacked') : binPath
+    return path.dirname(resolvedPath)
+  }
+
+  const ffmpegDir = getBinaryPathDir(ffmpegPath)
+  const ffprobeDir = getBinaryPathDir(ffprobePath?.path)
+  const combinedDir = ffmpegDir === ffprobeDir ? ffmpegDir : `${ffmpegDir}${path.delimiter}${ffprobeDir}`
+
   const sharedEnv: NodeJS.ProcessEnv = {
     ...process.env,
+    PATH: combinedDir ? `${combinedDir}${path.delimiter}${process.env.PATH || ''}` : process.env.PATH,
     PYTHONUNBUFFERED: '1',
     BACKEND_HOST: backendHost,
     BACKEND_PORT: String(port)

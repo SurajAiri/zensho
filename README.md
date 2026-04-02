@@ -1,6 +1,6 @@
 <div align="center">
   <h1 style="display: flex; align-items: center; justify-content: center; gap: 10px;">
-    <img src="apps/desktop/resources/logo.png" height="70" alt="Zensho Logo" />
+    <img src="apps/desktop/resources/logo.png" height="80" alt="Zensho Logo" />
     <span>Zensho</span>
   </h1>
   <p><strong>The Next-Generation AI-Powered Desktop Video Editor</strong></p>
@@ -51,7 +51,7 @@ Zensho leverages a modern, dual-environment architecture:
 
 - [Python 3.11+](https://www.python.org/) + [FastAPI](https://fastapi.tiangolo.com/) - High-performance local REST API.
 - [Deepgram SDK](https://deepgram.com/) - Sub-second audio transcription.
-- [LiteLLM](https://github.com/BerriAI/litellm) - Universal LLM router (GPT-4, Claude 3).
+- [LiteLLM](https://github.com/BerriAI/litellm) - Universal LLM router
 - [OpenTimelineIO](https://opentimelineio.readthedocs.io/) - Industry-standard non-linear editing (NLE) interchange.
 
 ---

@@ -21,6 +21,8 @@ Ensure that your global OS has `ffmpeg` installed if you plan on executing proce
    git clone <repo_url>
    cd zensho
    pnpm install
+   cd apps/backend
+   uv sync
    ```
 
 2. **Boot the Workspace**
@@ -54,7 +56,12 @@ A Zensho application must be packaged correctly to hide the Python terminal and 
 When you compile Zensho, the `scripts/build-backend.ts` process targets `packaged_main.py` using **PyInstaller**, creating a single self-contained executable. Electron-Builder then ingests both the Vite-built React files and this native executable to formulate an installer.
 
 **To compile for your current OS:**
-
+```bash
+# make sure packages are installed first
+pnpm i
+cd apps/backend && uv sync
+cd ../..
+```
 ```bash
 # macOS
 pnpm run build:desktop:mac

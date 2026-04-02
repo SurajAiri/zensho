@@ -6,6 +6,7 @@ interface DesktopApi {
   selectVideoFiles: () => Promise<string[]>
   getVideoFileUrl: (path: string) => string
   getPathForFile: (file: File) => string
+  revealInFinder: (path: string) => void
 }
 
 declare global {

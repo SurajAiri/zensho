@@ -1,6 +1,6 @@
 from pathlib import Path
 
-IS_DEV = True  # whether we're in development mode (enables extra logging, etc.)
+IS_DEV = False  # whether we're in development mode (enables extra logging, etc.)
 
 APP_NAME = "Zensho"
 APP_VERSION = "0.2.5"

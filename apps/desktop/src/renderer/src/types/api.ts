@@ -189,3 +189,55 @@ export type ApiMessage = {
   message?: string
   detail?: string
 }
+
+// ---------------------------------------------------------------------------
+// Resolved Timeline
+// ---------------------------------------------------------------------------
+
+export type TimelineItemType = 'clip' | 'gap'
+
+export type ResolvedTimelineItem = {
+  type: TimelineItemType
+  video_id: string | null
+  video_path: string | null
+  audio_path: string | null
+  source_start: number | null
+  source_end: number | null
+  source_fps: number | null
+  duration: number
+  timeline_start: number
+  label: string | null
+  segment_status: string | null
+  segment_index: number | null
+  video_name: string | null
+}
+
+export type ResolvedTimeline = {
+  items: ResolvedTimelineItem[]
+  total_duration: number
+  video_ranges: Record<string, [number, number]>
+}
+
+// ---------------------------------------------------------------------------
+// Timeline Edits
+// ---------------------------------------------------------------------------
+
+export type GapEdit = {
+  position: 'before' | 'after'
+  segment_idx: number
+  video_id: string
+  duration: number
+}
+
+export type TimelineEditModel = {
+  gaps: GapEdit[]
+}
+
+// ---------------------------------------------------------------------------
+// Waveform
+// ---------------------------------------------------------------------------
+
+export type WaveformResponse = {
+  peaks: number[]
+  samples_per_second: number
+}

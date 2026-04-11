@@ -18,6 +18,7 @@ type VideoPlayerProps = {
   onPendingSeekComplete?: () => void
   previewFinalCut?: boolean
   projectVersion?: number
+  onVideoEnded?: () => void
 }
 
 function formatTime(seconds: number): string {
@@ -28,7 +29,7 @@ function formatTime(seconds: number): string {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
-  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange, pendingSeek, onPendingSeekComplete, previewFinalCut, projectVersion }, ref) => {
+  ({ project, activeVideoId, video, onTimeUpdate, onDurationChange, pendingSeek, onPendingSeekComplete, previewFinalCut, projectVersion, onVideoEnded }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null)
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
@@ -121,8 +122,11 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
               videoRef.current.currentTime = nextValid.start
               time = nextValid.start
             } else {
+              // No more valid segments in this video — signal to advance to next video
               videoRef.current.pause()
               setIsPlaying(false)
+              onVideoEnded?.()
+              return
             }
           }
         }
@@ -188,7 +192,10 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
             onLoadedMetadata={handleLoadedMetadata}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
-            onEnded={() => setIsPlaying(false)}
+            onEnded={() => {
+              setIsPlaying(false)
+              onVideoEnded?.()
+            }}
           />
         </div>
 

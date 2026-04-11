@@ -139,6 +139,38 @@ export function ProjectEditorScreen({
     }
   }
 
+  // Continuous playback: when current video's valid content ends, advance to next
+  const handleVideoEnded = (): void => {
+    if (!previewFinalCut || !project) return
+
+    const enabledCompleted = project.video_orders
+      .filter((id) => project.videos[id]?.status === 'completed' && project.videos[id]?.enabled !== false)
+
+    const currentIdx = enabledCompleted.indexOf(activeVideoId || '')
+    if (currentIdx < 0) return
+
+    for (let i = currentIdx + 1; i < enabledCompleted.length; i++) {
+      const nextVideoId = enabledCompleted[i]
+      const nextVideo = project.videos[nextVideoId]
+      if (!nextVideo) continue
+
+      // Find the first valid segment in the next video to seek to
+      const nextCut = nextVideo.rough_cut_human || nextVideo.rough_cut_ai
+      const firstValid = nextCut?.segments?.find((s) => s.status === 'valid')
+      
+      if (firstValid) {
+        setActiveVideoId(nextVideoId)
+        setPendingSeek(firstValid.start)
+        
+        // Auto-play after a brief delay to allow the video element to load
+        setTimeout(() => {
+          playerRef.current?.play()
+        }, 300)
+        return // Successfully found and queued next valid video
+      }
+    }
+  }
+
   if (loading || !project) {
     return (
       <div className="flex h-screen items-center justify-center bg-base text-content">
@@ -297,6 +329,7 @@ export function ProjectEditorScreen({
                             onPendingSeekComplete={() => setPendingSeek(null)}
                             previewFinalCut={previewFinalCut}
                             projectVersion={projectVersion}
+                            onVideoEnded={handleVideoEnded}
                           />
                         ) : (
                           <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-surface/50 border border-white/5 text-sm text-content-muted">

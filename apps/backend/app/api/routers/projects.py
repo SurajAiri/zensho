@@ -10,6 +10,7 @@ from app.api.schemas import (
     VideoStatusInfo,
 )
 from app.api.store import store
+from app.core.export.resolver import resolve_timeline
 from app.models import (
     ExportStatus,
     ProjectModel,
@@ -295,3 +296,69 @@ async def process_project(
         "queued_video_ids": queued_ids,
         "queue_depth": processing_queue.queue_depth,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Resolved Timeline                                                            #
+# --------------------------------------------------------------------------- #
+
+
+@router.get("/{project_id}/resolved-timeline")
+async def get_resolved_timeline(project_id: str, mode: str = "preview"):
+    """Return the Resolved Timeline — the single source of truth.
+
+    ``mode`` controls what gets included:
+      - ``preview``  — only VALID clips + gaps + padding (for preview player / export)
+      - ``full``     — ALL segments including invalid/silence (for timeline UI)
+    """
+    project = store.get(project_id)
+    if not project:
+        raise HTTPException(404, "Project not found")
+
+    include_non_valid = mode == "full"
+    apply_padding = mode != "full"  # don't pad in full/UI mode
+
+    resolved = resolve_timeline(
+        project,
+        include_non_valid=include_non_valid,
+        apply_padding=apply_padding,
+    )
+    return resolved
+
+
+# --------------------------------------------------------------------------- #
+# Timeline Edits CRUD                                                          #
+# --------------------------------------------------------------------------- #
+
+
+@router.get("/{project_id}/videos/{video_id}/timeline-edits")
+async def get_timeline_edits(project_id: str, video_id: str):
+    """Read timeline edits for a specific video."""
+    project = store.get(project_id)
+    if not project:
+        raise HTTPException(404, "Project not found")
+    video = project.get_video(video_id)
+    if not video:
+        raise HTTPException(404, "Video not found")
+
+    from app.models.timeline_edit import TimelineEditModel
+
+    return video.timeline_edits or TimelineEditModel()
+
+
+@router.put("/{project_id}/videos/{video_id}/timeline-edits")
+async def update_timeline_edits(project_id: str, video_id: str, edits: dict):
+    """Save timeline edits for a specific video."""
+    project = store.get(project_id)
+    if not project:
+        raise HTTPException(404, "Project not found")
+    video = project.get_video(video_id)
+    if not video:
+        raise HTTPException(404, "Video not found")
+
+    from app.models.timeline_edit import TimelineEditModel
+
+    video.timeline_edits = TimelineEditModel(**edits)
+    project.invalidate_exports()
+    await store.save(project)
+    return video.timeline_edits

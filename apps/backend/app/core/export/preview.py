@@ -6,6 +6,7 @@ Produces a low-quality, fast-to-encode MP4 preview of the edited project.
 The preview uses an ffmpeg concat filtergraph which handles:
 - Multiple input files with different codecs / FPS
 - Segment trimming (trim + atrim filters)
+- Gap insertion (silent audio + blank video)
 - Re-encoding to a common output spec
 
 Output spec (fast preview)
@@ -26,8 +27,9 @@ import os
 from loguru import logger
 
 from app.core.export.base import BaseExporter
-from app.models import ProjectModel, VideoAssetModel
-from app.models.rough_cut import CutStatus, RoughCutSegment
+from app.core.export.resolver import resolve_timeline
+from app.models import ProjectModel
+from app.models.resolved_timeline import TimelineItemType
 from app.utils.constants import OUTPUT_DIR, PREVIEW_CRF, PREVIEW_SCALE
 
 
@@ -80,33 +82,35 @@ async def _run_ffmpeg_export(
 
     Strategy
     --------
-    We use ffmpeg's `-filter_complex` concat approach:
-    1. Each *valid* segment becomes a `trim` (video) + `atrim` (audio) pair
-       for its input file.
-    2. All trimmed stream pairs are fed into a single `concat` filter.
-    3. The joined stream is encoded to the output spec.
+    Uses the **Resolved Timeline** as the single source of truth:
 
-    This avoids the concat demuxer's restriction of needing identical codecs
-    and works seamlessly across multiple input files with different FPS.
+    1. ``resolve_timeline(project)`` produces a flat list of CLIPs and GAPs.
+    2. Each CLIP becomes a ``trim`` (video) + ``atrim`` (audio) pair.
+    3. Each GAP becomes a ``color`` (blank video) + ``anullsrc`` (silent audio).
+    4. All pairs are fed into a single ``concat`` filter.
+    5. The joined stream is encoded to the output spec.
+
+    This replaces the old approach where the exporter independently filtered
+    segments from raw rough cuts.
     """
-    videos_in_order = project.get_enabled_videos_in_order
+    resolved = resolve_timeline(project, include_non_valid=False, apply_padding=True)
 
-    # Collect (VideoAsset, segment) pairs in timeline order
-    valid_segs: list[tuple[VideoAssetModel, RoughCutSegment]] = []
-    for va in videos_in_order:
-        cut = va.rough_cut_human or va.rough_cut_ai
-        if cut is None:
-            logger.warning(f"'{va.name}' has no rough cut; skipping.")
-            continue
-        valid = sorted(
-            [s for s in cut.segments if s.status == CutStatus.VALID],
-            key=lambda s: s.start,
-        )
-        valid_segs.extend((va, s) for s in valid)
-
-    if not valid_segs:
+    if not resolved.items:
         raise ValueError(
             "No VALID segments found in the project. Run the rough-cut pipeline first."
+        )
+
+    # Filter to only items that produce output (CLIPs and GAPs)
+    playable_items = [
+        item for item in resolved.items
+        if item.type == TimelineItemType.CLIP or (
+            item.type == TimelineItemType.GAP and item.duration > 0
+        )
+    ]
+
+    if not playable_items:
+        raise ValueError(
+            "No playable items in resolved timeline."
         )
 
     # ------------------------------------------------------------------ #
@@ -114,7 +118,6 @@ async def _run_ffmpeg_export(
     # ------------------------------------------------------------------ #
 
     # Deduplicate input paths and track which ffmpeg input index each maps to.
-    # For audio: use audio_path if set, otherwise the video file.
     input_path_to_idx: dict[str, int] = {}
     input_paths: list[str] = []
 
@@ -129,32 +132,49 @@ async def _run_ffmpeg_export(
     v_labels: list[str] = []
     a_labels: list[str] = []
 
-    for seg_idx, (va, seg) in enumerate(valid_segs):
-        vid_input_idx = _get_or_add_input(va.path)
-        aud_input_idx = _get_or_add_input(va.audio_path if va.audio_path else va.path)
+    for item_idx, item in enumerate(playable_items):
+        v_label = f"v{item_idx}"
+        a_label = f"a{item_idx}"
 
-        v_label = f"v{seg_idx}"
-        a_label = f"a{seg_idx}"
+        if item.type == TimelineItemType.CLIP:
+            # --- CLIP: trim from source video/audio ---
+            vid_input_idx = _get_or_add_input(item.video_path)
+            aud_path = item.audio_path if item.audio_path else item.video_path
+            aud_input_idx = _get_or_add_input(aud_path)
 
-        # Video trim
-        filter_parts.append(
-            f"[{vid_input_idx}:v]"
-            f"trim=start={seg.start:.6f}:end={seg.end:.6f},"
-            f"setpts=PTS-STARTPTS"
-            f"[{v_label}]"
-        )
-        # Audio trim
-        filter_parts.append(
-            f"[{aud_input_idx}:a]"
-            f"atrim=start={seg.start:.6f}:end={seg.end:.6f},"
-            f"asetpts=PTS-STARTPTS"
-            f"[{a_label}]"
-        )
+            # Video trim
+            filter_parts.append(
+                f"[{vid_input_idx}:v]"
+                f"trim=start={item.source_start:.6f}:end={item.source_end:.6f},"
+                f"setpts=PTS-STARTPTS"
+                f"[{v_label}]"
+            )
+            # Audio trim
+            filter_parts.append(
+                f"[{aud_input_idx}:a]"
+                f"atrim=start={item.source_start:.6f}:end={item.source_end:.6f},"
+                f"asetpts=PTS-STARTPTS"
+                f"[{a_label}]"
+            )
+
+        elif item.type == TimelineItemType.GAP:
+            # --- GAP: generate blank video + silent audio ---
+            gap_dur = item.duration
+            filter_parts.append(
+                f"color=c=black:s=1920x1080:d={gap_dur:.6f}:r=30,"
+                f"format=yuv420p"
+                f"[{v_label}]"
+            )
+            filter_parts.append(
+                f"anullsrc=r=44100:cl=stereo,"
+                f"atrim=duration={gap_dur:.6f}"
+                f"[{a_label}]"
+            )
 
         v_labels.append(f"[{v_label}]")
         a_labels.append(f"[{a_label}]")
 
-    n = len(valid_segs)
+    n = len(playable_items)
     # concat expects interleaved inputs: [v0][a0][v1][a1]...[vN][aN]
     concat_inputs = "".join(v + a for v, a in zip(v_labels, a_labels))
     filter_parts.append(f"{concat_inputs}concat=n={n}:v=1:a=1[outv][outa]")

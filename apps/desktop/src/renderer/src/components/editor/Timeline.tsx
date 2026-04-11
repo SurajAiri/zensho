@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, ReactNode } from 'react'
-import type { ProjectDetail, RoughCutResponse, VideoAsset } from '@renderer/types/api'
+import type { ProjectDetail, ResolvedTimeline, ResolvedTimelineItem } from '@renderer/types/api'
 import { api } from '@renderer/lib/api'
 
 type TimelineProps = {
@@ -21,8 +21,23 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
+// Color palette for alternating segment visuals
+const VALID_COLORS = ['#4bc08a', '#3da87a', '#45b584', '#38a070']
+const INVALID_COLORS = ['#d46d6d', '#c45a5a', '#cc6060', '#b85050']
+const SILENCE_COLOR = '#3a4550'
+const GAP_COLOR = '#2a3540'
+
+function getSegmentColor(status: string | null, index: number | null): string {
+  const i = index ?? 0
+  if (status === 'valid') return VALID_COLORS[i % VALID_COLORS.length]
+  if (status === 'invalid') return INVALID_COLORS[i % INVALID_COLORS.length]
+  if (status === 'silence') return SILENCE_COLOR
+  return SILENCE_COLOR
+}
+
 export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelectVideo, previewFinalCut, onTogglePreviewFinalCut, projectVersion }: TimelineProps) {
-  const [roughCuts, setRoughCuts] = useState<Record<string, RoughCutResponse>>({})
+  const [resolvedTimeline, setResolvedTimeline] = useState<ResolvedTimeline | null>(null)
+  const [waveforms, setWaveforms] = useState<Record<string, {peaks: number[], samplesPerSecond: number}>>({})
   const [zoomLevel, setZoomLevel] = useState(1.0)
   const trackContainerRef = useRef<HTMLDivElement>(null)
   const trackInnerRef = useRef<HTMLDivElement>(null)
@@ -32,91 +47,76 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
     zoomLevelRef.current = zoomLevel
   }, [zoomLevel])
 
-  // 1. Multi-Video Preparation
-  const timelineVideos = useMemo(() => {
+  // Timeline video IDs (for waveform fetching)
+  const timelineVideoIds = useMemo(() => {
     return project.video_orders
       .filter((id) => project.videos[id]?.status === 'completed' && project.videos[id]?.enabled !== false)
-      .map((id) => project.videos[id] as VideoAsset)
   }, [project.video_orders, project.videos])
 
-  const videoValidDurations = useMemo(() => {
-    const validDurs: Record<string, number> = {}
-    timelineVideos.forEach((v) => {
-      const rc = roughCuts[v.id]
-      if (rc && previewFinalCut) {
-         const validSum = rc.rough_cut.segments
-            .filter(s => s.status === 'valid')
-            .reduce((acc, s) => acc + (s.end - s.start), 0)
-         validDurs[v.id] = validSum
-      } else {
-         validDurs[v.id] = v.duration || 0
-      }
-    })
-    return validDurs
-  }, [timelineVideos, roughCuts, previewFinalCut])
-
-  const totalDuration = useMemo(() => {
-    return timelineVideos.reduce((acc, v) => acc + (videoValidDurations[v.id] || 0), 0)
-  }, [timelineVideos, videoValidDurations])
-
-  const videoOffsets = useMemo(() => {
-    let current = 0
-    const offsets: Record<string, number> = {}
-    timelineVideos.forEach((v) => {
-      offsets[v.id] = current
-      current += videoValidDurations[v.id] || 0
-    })
-    return offsets
-  }, [timelineVideos, videoValidDurations])
-
-  // Map absolute time to final cut time for the playhead
-  const getMappedCurrentTime = (vid: string, absoluteTime: number) => {
-      if (!previewFinalCut) return absoluteTime;
-      const rc = roughCuts[vid]
-      if (!rc) return absoluteTime;
-      const validSegments = rc.rough_cut.segments.filter(s => s.status === 'valid')
-      let mappedTime = 0;
-      for (let s of validSegments) {
-          if (absoluteTime < s.start) break;
-          if (absoluteTime >= s.start && absoluteTime <= s.end) {
-              mappedTime += (absoluteTime - s.start)
-              break;
-          } else {
-              mappedTime += (s.end - s.start)
-          }
-      }
-      return mappedTime;
-  }
-
-  // 2. Fetch all Rough Cuts
+  // 1. Fetch Resolved Timeline from API
   useEffect(() => {
     let isMounted = true
-    const loadRCs = async () => {
+    const loadTimeline = async () => {
       try {
-        const fetches = timelineVideos.map(async (v) => {
-          try {
-            const rc = await api.getRoughCut(project.id, v.id)
-            return { id: v.id, rc }
-          } catch {
-            return { id: v.id, rc: null }
-          }
-        })
-        const results = await Promise.all(fetches)
-        if (!isMounted) return
-        const map: Record<string, RoughCutResponse> = {}
-        results.forEach((res) => {
-          if (res.rc) map[res.id] = res.rc
-        })
-        setRoughCuts(map)
+        const mode = previewFinalCut ? 'preview' : 'full'
+        const resolved = await api.getResolvedTimeline(project.id, mode)
+        if (isMounted) setResolvedTimeline(resolved)
       } catch {
-        // Handle error silently
+        if (isMounted) setResolvedTimeline(null)
       }
     }
-    void loadRCs()
-    return () => {
-      isMounted = false
+    void loadTimeline()
+    return () => { isMounted = false }
+  }, [project.id, previewFinalCut, projectVersion, timelineVideoIds.join(',')])
+
+  // 2. Fetch Waveform data for each video
+  useEffect(() => {
+    let isMounted = true
+    const loadWaveforms = async () => {
+      const newWaveforms: Record<string, {peaks: number[], samplesPerSecond: number}> = {}
+      await Promise.all(
+        timelineVideoIds.map(async (videoId) => {
+          try {
+            const res = await api.getWaveform(project.id, videoId, 20)
+            if (isMounted) newWaveforms[videoId] = { peaks: res.peaks, samplesPerSecond: res.samples_per_second }
+          } catch {
+            // Waveform unavailable — not critical
+          }
+        })
+      )
+      if (isMounted) setWaveforms(newWaveforms)
     }
-  }, [project.id, timelineVideos.map(v => v.id).join(','), projectVersion])
+    void loadWaveforms()
+    return () => { isMounted = false }
+  }, [project.id, timelineVideoIds.join(',')])
+
+  const totalDuration = resolvedTimeline?.total_duration || 0
+
+  // Map absolute time (from current video) to timeline position
+  const getPlayheadPosition = () => {
+    if (!resolvedTimeline || !activeVideoId || totalDuration === 0) return 0
+
+    // Find the items for the active video and compute position
+    let bestPosition = 0
+    for (const item of resolvedTimeline.items) {
+      if (item.type === 'clip' && item.video_id === activeVideoId) {
+        if (item.source_start !== null && item.source_end !== null) {
+          if (currentTime >= item.source_start && currentTime <= item.source_end) {
+            const localOffset = currentTime - item.source_start
+            bestPosition = item.timeline_start + localOffset
+            break
+          } else if (currentTime < item.source_start) {
+            bestPosition = item.timeline_start
+            break
+          } else {
+            // Past this clip — keep searching
+            bestPosition = item.timeline_start + item.duration
+          }
+        }
+      }
+    }
+    return (bestPosition / totalDuration) * 100
+  }
 
   // 3. Zoom via Mouse Wheel
   useEffect(() => {
@@ -141,7 +141,6 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
         
         setZoomLevel(newZoom)
 
-        // Adjust scroll position after React updates the width
         requestAnimationFrame(() => {
           if (trackInnerRef.current) {
             const newTotalWidth = trackInnerRef.current.scrollWidth
@@ -159,46 +158,25 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
   const zoomOut = () => setZoomLevel((z) => Math.max(1.0, z / 1.5))
 
   // 4. Click Handling
-  const handleTimelineClick = (e: React.MouseEvent, clickedVideoId: string) => {
-    if (!totalDuration) return
+  const handleTimelineClick = (e: React.MouseEvent, item: ResolvedTimelineItem) => {
+    if (!totalDuration || item.type === 'gap') return
     
-    // We get the click relative to the SPECIFIC video block
     const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect()
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width))
     const perc = x / rect.width
-    const clickedVidDuration = videoValidDurations[clickedVideoId] || 0
-    const localTime = perc * clickedVidDuration
+    const localTime = (item.source_start ?? 0) + perc * item.duration
 
-    let targetTime = localTime;
-    if (previewFinalCut) {
-        const rc = roughCuts[clickedVideoId]
-        if (rc) {
-             const validSegments = rc.rough_cut.segments.filter(s => s.status === 'valid')
-             let acc = 0
-             for (let s of validSegments) {
-                 const segDur = s.end - s.start
-                 if (localTime <= acc + segDur) {
-                     targetTime = s.start + (localTime - acc)
-                     break;
-                 }
-                 acc += segDur
-             }
-        }
+    if (item.video_id && item.video_id !== activeVideoId) {
+      onSelectVideo(item.video_id)
     }
-
-    if (clickedVideoId !== activeVideoId) {
-       onSelectVideo(clickedVideoId)
-    }
-    onSeek(targetTime, clickedVideoId)
+    onSeek(localTime, item.video_id ?? undefined)
   }
 
   // 5. Ruler Generator
   const renderRulerTicks = () => {
     if (!totalDuration) return null
-    // Determine tick interval based on zoom and duration to prevent overcrowding
-    // min-width of the container is 100%, but spans to `zoomLevel * 100%`.
     const basePixelsPerSec = (trackInnerRef.current?.offsetWidth || 800) / totalDuration
-    let interval = 10 // default 10s
+    let interval = 10
     if (basePixelsPerSec * zoomLevel > 20) interval = 5
     if (basePixelsPerSec * zoomLevel > 50) interval = 1
     if (basePixelsPerSec * zoomLevel < 5) interval = 30
@@ -220,6 +198,9 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
     }
     return ticks
   }
+
+
+  const playheadPerc = getPlayheadPosition()
 
   return (
     <div className="flex h-full w-full flex-col border-t border-white/10 bg-base z-20 overflow-hidden">
@@ -257,7 +238,7 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
       </div>
 
       {/* Wrapping Scrolling Area */}
-      {timelineVideos.length === 0 ? (
+      {!resolvedTimeline || resolvedTimeline.items.length === 0 ? (
           <div className="flex-1 flex items-center justify-center text-xs text-content-muted">No completed videos to display in timeline.</div>
       ) : (
         <div ref={trackContainerRef} className="flex-1 overflow-x-auto overflow-y-auto px-4 py-2 custom-scrollbar">
@@ -271,13 +252,13 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
                 {/* 1. Ruler Track (Top) */}
                 <div className="relative h-6 w-full border-b border-white/10 shrink-0">
                     {renderRulerTicks()}
-                    {/* Global Playhead Needle (Extends down) */}
-                    {activeVideoId && project.videos[activeVideoId] && (
+                    {/* Global Playhead Needle */}
+                    {activeVideoId && totalDuration > 0 && (
                         <div
                             className="absolute top-0 w-[2px] bg-brand-light shadow-[0_0_8px_rgba(175,179,183,1)] z-40 transition-none pointer-events-none"
                             style={{ 
-                                left: `${((videoOffsets[activeVideoId] + getMappedCurrentTime(activeVideoId, currentTime)) / totalDuration) * 100}%`,
-                                bottom: '-200px' // Extends deeply into tracks below
+                                left: `${playheadPerc}%`,
+                                bottom: '-200px'
                             }}
                         >
                             <div className="absolute -top-0 -left-[4px] w-0 h-0 border-l-[5px] border-r-[5px] border-t-[6px] border-l-transparent border-r-transparent border-t-brand-light" />
@@ -285,78 +266,143 @@ export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelect
                     )}
                 </div>
 
-                {/* 2. Main Video Track containing all sequential blocks */}
-                <div className="mb-2 flex flex-col gap-1 relative z-20">
+                {/* 2. Main Video Track — renders all resolved items */}
+                <div className="mb-1 flex flex-col gap-1 relative z-20">
                     <div className="text-[10px] text-content-muted/70 font-medium sticky left-0 w-fit z-30 drop-shadow-md">Main Track</div>
-                    <div className="relative h-[48px] w-full shrink-0 flex items-center rounded-md bg-transparent border border-white/5 overflow-hidden shadow-inner">
+                    <div className="relative h-[48px] w-full shrink-0 flex items-stretch rounded-md bg-transparent border border-white/5 overflow-hidden shadow-inner">
                         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 49px, #fff 49px, #fff 50px)' }} />
 
-                        {totalDuration === 0 ? (
-                           <div className="absolute inset-0 flex items-center justify-center text-[10px] text-content-muted opacity-50 pointer-events-none">
-                               No active timeline segments to display
-                           </div>
-                        ) : (
-                          timelineVideos.map((video) => {
-                            const vDuration = videoValidDurations[video.id] || 0 
+                        {resolvedTimeline.items.map((item, i) => {
+                            const widthPerc = (item.duration / totalDuration) * 100
+                            if (widthPerc <= 0) return null
                             
-                            // Completely skip rendering this video block if we are in preview mode and it contains zero valid cuts!
-                            if (previewFinalCut && vDuration === 0) return null;
-                            
-                            const safeDuration = vDuration || 1 // fallback to prevent 0 division on width calculation when not in preview mode
-                            const widthPerc = (safeDuration / totalDuration) * 100
-                            const isActive = activeVideoId === video.id
-                            const rc = roughCuts[video.id]
-                            const segments = rc?.rough_cut?.segments || []
-                            
-                            return (
-                                <div 
-                                    key={video.id}
-                                    onClick={(e) => handleTimelineClick(e, video.id)}
-                                    className={`relative h-full shrink-0 border-r border-white/10 cursor-pointer overflow-hidden transition-all group ${isActive ? 'bg-surface/80 shadow-[inset_0_0_0_2px_theme(colors.brand.medium)] z-10' : 'bg-surface/40 hover:bg-surface/60'}`}
-                                    style={{ width: `${widthPerc}%` }}
-                                >
-                                    {/* Video Label */}
-                                    <div className="absolute top-1 left-2 text-[10px] font-semibold text-white/90 truncate z-20 drop-shadow-md pointer-events-none pr-2" style={{ maxWidth: 'calc(100% - 8px)' }}>
-                                        {video.name}
-                                    </div>
-                                    
-                                    {/* Video Segments inside */}
-                                    {segments.length > 0 ? (() => {
-                                        let currentOffset = 0;
-                                        return segments.map((seg, i) => {
-                                            if (previewFinalCut && seg.status !== 'valid') return null;
-                                            
-                                            const sDur = seg.end - seg.start;
-                                            let sLeft, sWidth;
-                                            if (previewFinalCut) {
-                                                 sLeft = (currentOffset / vDuration) * 100
-                                                 sWidth = (sDur / vDuration) * 100
-                                                 currentOffset += sDur
-                                            } else {
-                                                 sLeft = (seg.start / (video.duration || 1)) * 100
-                                                 sWidth = (sDur / (video.duration || 1)) * 100
-                                            }
+                            const isActive = item.type === 'clip' && item.video_id === activeVideoId
+                            const color = item.type === 'gap' ? GAP_COLOR : getSegmentColor(item.segment_status, item.segment_index)
+                            const isGap = item.type === 'gap'
+                            const isSilence = item.segment_status === 'silence'
 
-                                            let bg = 'bg-surface/50' // silence
-                                            if (seg.status === 'valid') bg = 'bg-success/80'
-                                            if (seg.status === 'invalid') bg = 'bg-danger/80'
-                                            return (
-                                                <div
-                                                    key={i}
-                                                    className={`absolute bottom-0 top-0 border-r border-base/20 ${bg} opacity-90 group-hover:opacity-100 transition-opacity`}
-                                                    style={{ left: `${sLeft}%`, width: `${sWidth}%` }}
-                                                    title={seg.text}
-                                                />
-                                            )
-                                        })
-                                    })() : (
-                                        <div className="absolute inset-0 flex items-center justify-center text-[10px] text-content-muted opacity-50 pointer-events-none">
-                                            Awaiting Cut
+                            return (
+                                <div
+                                    key={i}
+                                    onClick={(e) => handleTimelineClick(e, item)}
+                                    className={`relative h-full shrink-0 cursor-pointer overflow-hidden transition-all group ${
+                                        isActive ? 'shadow-[inset_0_0_0_2px_theme(colors.brand.medium)] z-10' : ''
+                                    } ${isGap ? 'cursor-default' : ''}`}
+                                    style={{ 
+                                        width: `${widthPerc}%`,
+                                        backgroundColor: color,
+                                        borderRight: '1px solid rgba(13, 31, 35, 0.5)',
+                                        // Silence/gap: add diagonal stripe pattern
+                                        ...(isSilence || isGap ? {
+                                            backgroundImage: `repeating-linear-gradient(
+                                                -45deg,
+                                                transparent,
+                                                transparent 3px,
+                                                rgba(255,255,255,0.05) 3px,
+                                                rgba(255,255,255,0.05) 6px
+                                            )`,
+                                            backgroundBlendMode: 'overlay',
+                                        } : {}),
+                                    }}
+                                    title={item.label || (isGap ? 'Gap' : isSilence ? 'Silence' : '')}
+                                >
+                                    {/* Label (only for wider clips) */}
+                                    {item.type === 'clip' && item.label && widthPerc > 3 && (
+                                        <div className="absolute bottom-1 left-1 right-1 text-[8px] text-white/60 truncate z-10 pointer-events-none">
+                                            {item.label}
                                         </div>
                                     )}
+                                    {/* Gap label */}
+                                    {isGap && widthPerc > 1.5 && (
+                                        <div className="absolute inset-0 flex items-center justify-center text-[9px] text-white/30 pointer-events-none font-medium">
+                                            ⋯
+                                        </div>
+                                    )}
+                                    {/* Hover brightening */}
+                                    <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors pointer-events-none" />
                                 </div>
                             )
-                        }))}
+                        })}
+                    </div>
+                </div>
+
+                {/* 3. Audio Waveform Track */}
+                <div className="flex flex-col gap-1 relative z-10">
+                    <div className="text-[10px] text-content-muted/70 font-medium sticky left-0 w-fit z-30 drop-shadow-md">Audio</div>
+                    <div className="relative h-[36px] w-full shrink-0 flex items-stretch rounded-md bg-transparent border border-white/5 overflow-hidden shadow-inner">
+                        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 49px, #fff 49px, #fff 50px)' }} />
+
+                        {resolvedTimeline.items.map((item, i) => {
+                            const widthPerc = (item.duration / totalDuration) * 100
+                            if (widthPerc <= 0) return null
+                            
+                            const isActive = item.type === 'clip' && item.video_id === activeVideoId
+                            const color = item.type === 'gap' ? GAP_COLOR : getSegmentColor(item.segment_status, item.segment_index)
+                            const isGap = item.type === 'gap'
+                            const isSilence = item.segment_status === 'silence'
+
+                            let waveformSvg = null
+                            if (item.type === 'clip' && item.video_id && waveforms[item.video_id]) {
+                                const wf = waveforms[item.video_id]
+                                const startIdx = Math.floor((item.source_start ?? 0) * wf.samplesPerSecond)
+                                const endIdx = Math.ceil((item.source_end ?? 0) * wf.samplesPerSecond)
+                                const slice = wf.peaks.slice(startIdx, endIdx)
+                                
+                                if (slice.length > 0) {
+                                    waveformSvg = (
+                                        <svg
+                                            className="absolute inset-x-0 bottom-0 w-full h-[80%]"
+                                            viewBox={`0 0 ${slice.length} 100`}
+                                            preserveAspectRatio="none"
+                                        >
+                                            {slice.map((peak, idx) => {
+                                                const barHeight = Math.max(1, peak * 90)
+                                                const y = (100 - barHeight) / 2
+                                                return (
+                                                    <rect
+                                                        key={idx}
+                                                        x={idx}
+                                                        y={y}
+                                                        width={0.8}
+                                                        height={barHeight}
+                                                        fill="#ffffff"
+                                                        opacity={isActive ? 0.9 : 0.4}
+                                                    />
+                                                )
+                                            })}
+                                        </svg>
+                                    )
+                                }
+                            }
+
+                            return (
+                                <div
+                                    key={i}
+                                    onClick={(e) => handleTimelineClick(e, item)}
+                                    className={`relative h-full shrink-0 cursor-pointer overflow-hidden transition-all group ${
+                                        isActive ? 'z-10' : ''
+                                    } ${isGap ? 'cursor-default' : ''}`}
+                                    style={{ 
+                                        width: `${widthPerc}%`,
+                                        backgroundColor: color,
+                                        borderRight: '1px solid rgba(13, 31, 35, 0.5)',
+                                        filter: 'brightness(0.8)',
+                                        ...(isSilence || isGap ? {
+                                            backgroundImage: `repeating-linear-gradient(
+                                                -45deg,
+                                                transparent,
+                                                transparent 3px,
+                                                rgba(255,255,255,0.05) 3px,
+                                                rgba(255,255,255,0.05) 6px
+                                            )`,
+                                            backgroundBlendMode: 'overlay',
+                                        } : {}),
+                                    }}
+                                >
+                                    {waveformSvg}
+                                </div>
+                            )
+                        })}
                     </div>
                 </div>
 

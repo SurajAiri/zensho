@@ -21,10 +21,12 @@ default_llm_configs: list[LlmProviderConfig] = [
         api_key_env_var="GEMINI_API_KEY",
         enabled=False,
         models=[
-            "gemini/gemini-3.1-flash-lite-preview",
-            "gemini/gemini-3-flash-preview",
             "gemini/gemini-2.5-flash",
+            "gemini/gemini-2.5-pro",
             "gemini/gemini-2.5-flash-lite",
+            "gemini/gemini-3.1-flash-lite-preview",
+            "gemini/gemini-3.1-flash-live-preview",
+            "gemini/gemini-3-flash-preview"
         ],
     ),
 ]

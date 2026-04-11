@@ -16,9 +16,12 @@
   --color-border: var(--color-brand-medium);
 
   --color-success: #4bc08a;
+  --color-success-alt: #3da87a;
   --color-warning: #e0b65a;
   --color-danger: #d46d6d;
+  --color-danger-alt: #c45a5a;
   --color-info: #7ba8cb;
+  --color-silence: #3a4550;
 
   --font-sans: 'Inter', 'Avenir Next', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   

@@ -1,17 +1,23 @@
 """
 DaVinci Resolve Exporter
 ========================
-Produces an OpenTimelineIO (.otio) file and an FCP XML (.xml) file that can
-be imported directly into DaVinci Resolve (or any NLE that supports OTIO /
-FCP XML).
+Produces an OpenTimelineIO (.otio) file and an FCP XML (.fcpxml) file that
+can be imported directly into DaVinci Resolve (or any NLE that supports
+OTIO / FCP XML).
+
+Uses the **Resolved Timeline** as the single source of truth — the same
+resolver that drives MP4 export and the preview player also drives this
+exporter, ensuring padding, gaps, and all timeline edits are consistently
+applied.
 
 Key design goals
 ----------------
 * Multi-FPS safety: each clip uses its *source* FPS for the source_range so
   that DaVinci Resolve picks up the exact right frames even when the clips on
   the timeline have different native frame rates.
-* Audio/Video linking: video-track clip and audio-track clip share the *same*
-  ExternalReference object so the NLE treats them as linked (in sync).
+* **Audio/Video linking**: video-track clip and audio-track clip share a
+  matching ``cmx_3600.reel`` metadata key AND identical clip names so DaVinci
+  Resolve treats them as linked (in sync).
 * Replaced audio: if video_asset.audio_path is set, a *separate*
   ExternalReference pointing to that audio file is used for the audio clip of
   that video's segments.
@@ -19,6 +25,7 @@ Key design goals
   ffprobe, populated at model-creation time via probe()).
 * FPS of the timeline itself: set to the *most common* source FPS across all
   videos in the project.
+* Gap support: Resolved Timeline GAP items become ``otio.schema.Gap`` objects.
 """
 
 import math
@@ -31,14 +38,12 @@ import opentimelineio as otio
 from loguru import logger
 
 from app.core.export.base import BaseExporter
+from app.core.export.resolver import resolve_timeline
 from app.models import (
     ProjectModel,
     VideoAssetModel,
 )
-from app.models.rough_cut import (
-    CutStatus,
-    RoughCutSegment,
-)
+from app.models.resolved_timeline import TimelineItemType
 from app.models.video import _ffprobe_duration
 from app.utils.constants import OUTPUT_DIR
 
@@ -51,8 +56,8 @@ class DaVinciExportResult:
 class DaVinciResolveExporter(BaseExporter):
     """Export a ProjectModel as an OTIO + FCP XML DaVinci Resolve project."""
 
-    async def export(self, project: ProjectModel) -> str:  # noqa: C901  (complexity ok)
-        """Build the OTIO timeline and write both .otio and .xml to disk.
+    async def export(self, project: ProjectModel) -> str:  # noqa: C901
+        """Build the OTIO timeline and write both .otio and .fcpxml to disk.
 
         Returns the path to the .otio file (primary artefact).
         """
@@ -77,7 +82,18 @@ class DaVinciResolveExporter(BaseExporter):
         )
 
         # ------------------------------------------------------------------ #
-        # 3. Build OTIO timeline                                              #
+        # 3. Resolve the timeline                                             #
+        # ------------------------------------------------------------------ #
+        resolved = resolve_timeline(project, include_non_valid=False, apply_padding=True)
+
+        if not resolved.items:
+            raise ValueError(
+                "No VALID segments found across the project. "
+                "Run the rough-cut pipeline first."
+            )
+
+        # ------------------------------------------------------------------ #
+        # 4. Build OTIO timeline                                              #
         # ------------------------------------------------------------------ #
         timeline = otio.schema.Timeline(name=f"Zensho — {project.name}")
         timeline.global_start_time = otio.opentime.RationalTime(0, timeline_fps_float)
@@ -123,39 +139,38 @@ class DaVinciResolveExporter(BaseExporter):
                 audio_refs[va.id] = vid_ref
 
         # ------------------------------------------------------------------ #
-        # 4. Build clips for each VALID segment                              #
+        # 5. Build clips from resolved timeline items                        #
         # ------------------------------------------------------------------ #
-        all_valid_segs: list[tuple[VideoAssetModel, RoughCutSegment]] = []
-        for va in videos_in_order:
-            cut = va.rough_cut_human or va.rough_cut_ai
-            if cut is None:
-                logger.warning(
-                    f"Video '{va.name}' has no rough cut; skipping in export."
+        clip_counter = 0
+        for item in resolved.items:
+            if item.type == TimelineItemType.GAP:
+                # Insert an OTIO Gap on both tracks
+                gap_dur_rt = otio.opentime.from_seconds(item.duration).rescaled_to(
+                    timeline_fps_float
                 )
+                gap_range = otio.opentime.TimeRange(
+                    start_time=otio.opentime.RationalTime(0, timeline_fps_float),
+                    duration=gap_dur_rt,
+                )
+                video_track.append(otio.schema.Gap(source_range=gap_range))
+                audio_track.append(otio.schema.Gap(source_range=gap_range))
                 continue
-            valid = sorted(
-                [s for s in cut.segments if s.status == CutStatus.VALID],
-                key=lambda s: s.start,
-            )
-            all_valid_segs.extend((va, s) for s in valid)
 
-        if not all_valid_segs:
-            raise ValueError(
-                "No VALID segments found across the project. "
-                "Run the rough-cut pipeline first."
-            )
+            if item.type != TimelineItemType.CLIP or item.video_id is None:
+                continue
 
-        for clip_idx, (va, seg) in enumerate(all_valid_segs):
-            source_fps = va.fps or 24.0
-            vid_ref = video_refs[va.id]
-            aud_ref = audio_refs[va.id]
+            vid_ref = video_refs.get(item.video_id)
+            aud_ref = audio_refs.get(item.video_id)
+            if vid_ref is None or aud_ref is None:
+                continue
+
+            source_fps = item.source_fps or 24.0
 
             # Convert start/end to frame-aligned RationalTime values.
             # Round start DOWN (floor) and end UP (ceil) to whole frames so
-            # we never drop a partial frame — this eliminates sub-frame gaps
-            # in the DaVinci timeline.
-            start_frames = int(seg.start * source_fps)
-            end_frames = int(math.ceil(seg.end * source_fps))
+            # we never drop a partial frame — eliminates sub-frame gaps.
+            start_frames = int(item.source_start * source_fps)
+            end_frames = int(math.ceil(item.source_end * source_fps))
             # Ensure at least 1 frame duration
             if end_frames <= start_frames:
                 end_frames = start_frames + 1
@@ -168,33 +183,52 @@ class DaVinciResolveExporter(BaseExporter):
                 start_time=start_rt, duration=duration_rt
             )
 
-            clip_label = f"{va.name}  {seg.start:.2f}s–{seg.end:.2f}s"
+            # Generate a reel name for A/V linking
+            reel_name = f"{item.video_name or 'clip'}_{clip_counter:04d}"
+            clip_label = f"{item.video_name}  {item.source_start:.2f}s–{item.source_end:.2f}s"
+
+            # --- Linking metadata ---
+            # cmx_3600.reel must match on both video and audio clips for
+            # DaVinci Resolve to recognize them as linked media.
+            link_metadata = {
+                "cmx_3600": {"reel": reel_name},
+            }
 
             vid_clip = otio.schema.Clip(
                 name=clip_label,
                 media_reference=vid_ref,
                 source_range=source_range,
+                metadata=link_metadata,
             )
             aud_clip = otio.schema.Clip(
-                name=clip_label + " [audio]",
+                name=clip_label,  # Same name (no [audio] suffix) for linking
                 media_reference=aud_ref,
                 source_range=source_range,
+                metadata=link_metadata,
             )
 
             video_track.append(vid_clip)
             audio_track.append(aud_clip)
+            clip_counter += 1
 
         timeline.tracks.extend([video_track, audio_track])
 
         # ------------------------------------------------------------------ #
-        # 5. Write output files                                               #
+        # 6. Write output files                                               #
         # ------------------------------------------------------------------ #
         out_dir = self.out_dir or os.path.join(OUTPUT_DIR, project.id)
         os.makedirs(out_dir, exist_ok=True)
 
         otio_path = os.path.join(out_dir, f"{project.name}.otio")
-
         otio.adapters.write_to_file(timeline, otio_path)
+
+        # Also generate FCP XML for better DaVinci compatibility
+        fcpxml_path = os.path.join(out_dir, f"{project.name}.fcpxml")
+        try:
+            otio.adapters.write_to_file(timeline, fcpxml_path)
+            logger.info(f"   FCPXML → {fcpxml_path}")
+        except Exception as e:
+            logger.warning(f"FCPXML export failed (non-critical): {e}")
 
         logger.info(f"✅ DaVinci export complete:\n   OTIO → {otio_path}")
         return otio_path

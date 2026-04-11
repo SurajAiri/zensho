@@ -31,6 +31,10 @@ PREVIEW_SCALE = 720  # height in pixels for low-quality preview export
 PREVIEW_CRF = 35  # ffmpeg CRF for preview (lower = better quality, higher = faster)
 FINAL_CRF = 18  # ffmpeg CRF for final high-quality export
 
+# Export padding (natural breathing room at start/end of exported video)
+EXPORT_HEAD_PAD = 0.15  # seconds of extra content before the first word
+EXPORT_TAIL_PAD = 0.15  # seconds of extra content after the last word
+
 # Waveform analysis (for WordBoundaryAligner)
 WAVEFORM_ANALYSIS_WINDOW = (
     0.15  # seconds — window around candidate boundary for energy scan

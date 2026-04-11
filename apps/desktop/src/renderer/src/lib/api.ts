@@ -6,9 +6,12 @@ import type {
   ProjectStatusResponse,
   ProjectSummary,
   ProviderListResponse,
+  ResolvedTimeline,
   RoughCutResponse,
   RoughCutSegment,
-  VideoAsset
+  TimelineEditModel,
+  VideoAsset,
+  WaveformResponse
 } from '@renderer/types/api'
 
 const BASE_URL = window.desktopApi?.backendUrl ?? 'http://127.0.0.1:18765'
@@ -168,6 +171,24 @@ export const api = {
 
   exportDaVinci: (projectId: string): Promise<{ message: string }> =>
     request(`/api/projects/${projectId}/export/davinci`, { method: 'POST' }),
+
+  // --- Resolved Timeline ---
+  getResolvedTimeline: (projectId: string, mode: 'preview' | 'full' = 'preview'): Promise<ResolvedTimeline> =>
+    request(`/api/projects/${projectId}/resolved-timeline?mode=${mode}`),
+
+  // --- Waveform ---
+  getWaveform: (projectId: string, videoId: string, samplesPerSecond: number = 20): Promise<WaveformResponse> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/waveform?samples_per_second=${samplesPerSecond}`),
+
+  // --- Timeline Edits ---
+  getTimelineEdits: (projectId: string, videoId: string): Promise<TimelineEditModel> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/timeline-edits`),
+
+  updateTimelineEdits: (projectId: string, videoId: string, edits: TimelineEditModel): Promise<TimelineEditModel> =>
+    request(`/api/projects/${projectId}/videos/${videoId}/timeline-edits`, {
+      method: 'PUT',
+      body: JSON.stringify(edits)
+    }),
 
   listProviders: (): Promise<ProviderListResponse> => request('/api/config/providers'),
   listModels: (): Promise<ModelListResponse> => request('/api/config/models'),

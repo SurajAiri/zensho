@@ -8,6 +8,7 @@ from loguru import logger
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.rough_cut import RoughCutModel
+from app.models.timeline_edit import TimelineEditModel
 from app.models.transcribe import TranscriptModel
 
 
@@ -91,6 +92,9 @@ class VideoAssetModel(BaseModel):
     rough_cut_ai: RoughCutModel | None = None
     rough_cut_human: RoughCutModel | None = (
         None  # Optional field to store human-edited rough cut results
+    )
+    timeline_edits: TimelineEditModel | None = (
+        None  # Optional user-controlled edits (gaps, etc.) that augment the rough cut
     )
 
     @classmethod

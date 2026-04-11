@@ -75,6 +75,24 @@ async def get_video(project_id: str, video_id: str):
     return video
 
 
+@router.get("/{video_id}/waveform")
+async def get_waveform(project_id: str, video_id: str, samples_per_second: int = 20):
+    """Return high-resolution audio waveform peaks for visualization.
+
+    ``samples_per_second`` controls the resolution (default 20 = 50ms buckets).
+    Results are cached to disk for instant subsequent requests.
+    """
+    _, video = _get_video_or_404(project_id, video_id)
+
+    from app.core.audio.waveform import generate_waveform_peaks
+
+    audio_source = video.audio_path or video.path
+    waveform_peaks = await generate_waveform_peaks(
+        audio_source, samples_per_second=samples_per_second
+    )
+    return {"peaks": waveform_peaks, "samples_per_second": samples_per_second}
+
+
 @router.delete("/{video_id}", status_code=204)
 async def remove_video(project_id: str, video_id: str):
     project = _get_project_or_404(project_id)

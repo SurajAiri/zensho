@@ -35,7 +35,7 @@ function getSegmentColor(status: string | null, index: number | null): string {
   return SILENCE_COLOR
 }
 
-export function Timeline({ project, activeVideoId, currentTime, onSeek, onSelectVideo, previewFinalCut, onTogglePreviewFinalCut, projectVersion }: TimelineProps) {
+export function RoughCutTimeline({ project, activeVideoId, currentTime, onSeek, onSelectVideo, previewFinalCut, onTogglePreviewFinalCut, projectVersion }: TimelineProps) {
   const [resolvedTimeline, setResolvedTimeline] = useState<ResolvedTimeline | null>(null)
   const [waveforms, setWaveforms] = useState<Record<string, {peaks: number[], samplesPerSecond: number}>>({})
   const [zoomLevel, setZoomLevel] = useState(1.0)

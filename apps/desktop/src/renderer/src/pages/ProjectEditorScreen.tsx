@@ -4,18 +4,19 @@ import { Panel, Group, Separator } from 'react-resizable-panels'
 
 import { api } from '@renderer/lib/api'
 import type { ProjectDetail, ProjectStatusResponse } from '@renderer/types/api'
-import { AssetsPanel } from '@renderer/components/editor/AssetsPanel'
-import { EditingPanel } from '@renderer/components/editor/EditingPanel'
-import { ExportPanel } from '@renderer/components/editor/ExportPanel'
-import { VideoPlayer, VideoPlayerRef } from '@renderer/components/editor/VideoPlayer'
-import { Timeline } from '@renderer/components/editor/Timeline'
+import { AssetsPanel } from '@renderer/components/project/AssetsPanel'
+import { RoughCutPanel } from '@renderer/components/rough_cut/RoughCutPanel'
+import { EditorPanel } from '@renderer/components/editor/EditorPanel'
+import { ExportPanel } from '@renderer/components/project/ExportPanel'
+import { VideoPlayer, VideoPlayerRef } from '@renderer/components/project/VideoPlayer'
+import { RoughCutTimeline } from '@renderer/components/rough_cut/RoughCutTimeline'
 
 type ProjectEditorScreenProps = {
   projectId: string
   onBackToProjects: () => void
 }
 
-type EditorStep = 'assets' | 'edit' | 'export' | 'settings'
+type EditorStep = 'assets' | 'rough-cut' | 'editor' | 'export' | 'settings'
 
 export function ProjectEditorScreen({
   projectId,
@@ -226,9 +227,9 @@ export function ProjectEditorScreen({
             </NavIcon>
 
             <NavIcon
-              active={activeStep === 'edit'}
-              onClick={() => setActiveStep('edit')}
-              label="Edit"
+              active={activeStep === 'rough-cut'}
+              onClick={() => setActiveStep('rough-cut')}
+              label="Rough Cut"
             >
               <svg
                 className="h-5 w-5"
@@ -240,12 +241,27 @@ export function ProjectEditorScreen({
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
+                  d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"
                 />
+              </svg>
+            </NavIcon>
+
+            <NavIcon
+              active={activeStep === 'editor'}
+              onClick={() => setActiveStep('editor')}
+              label="Editor"
+            >
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  d="M4 6h16M4 12h16m-7 6h7"
                 />
               </svg>
             </NavIcon>
@@ -289,12 +305,12 @@ export function ProjectEditorScreen({
                       onSelectVideo={handleVideoSelect}
                       onNavigateToEdit={(videoId) => {
                         handleVideoSelect(videoId)
-                        setActiveStep('edit')
+                        setActiveStep('rough-cut')
                       }}
                     />
                   )}
-                  {activeStep === 'edit' && (
-                    <EditingPanel
+                  {activeStep === 'rough-cut' && (
+                    <RoughCutPanel
                       project={project}
                       activeVideoId={activeVideoId}
                       onSeek={handleSeek}
@@ -302,13 +318,16 @@ export function ProjectEditorScreen({
                       projectVersion={projectVersion}
                     />
                   )}
+                  {activeStep === 'editor' && (
+                    <EditorPanel />
+                  )}
                   {activeStep === 'export' && (
                     <ExportPanel project={project} onProjectUpdated={loadProject} />
                   )}
                 </Panel>
 
                 {/* Right Panel (Video Player) */}
-                {(activeStep === 'edit' || (activeStep === 'assets' && activeVideoId)) && (
+                {(activeStep === 'rough-cut' || activeStep === 'editor' || (activeStep === 'assets' && activeVideoId)) && (
                   <>
                     <Separator className="relative flex w-[2px] items-center justify-center bg-white/5 transition-colors hover:bg-brand-light active:bg-brand-medium z-20 before:absolute before:inset-y-0 before:-inset-x-2 before:z-10" />
                     <Panel
@@ -344,7 +363,7 @@ export function ProjectEditorScreen({
             </Panel>
 
             {/* Bottom Bar: Timeline */}
-            {(activeStep === 'edit' || activeStep === 'assets') &&
+            {(activeStep === 'rough-cut' || activeStep === 'assets') &&
               project.video_orders.length > 0 &&
               activeVideoId &&
               project.videos[activeVideoId] && (
@@ -356,7 +375,7 @@ export function ProjectEditorScreen({
                     // maxSize={70}
                     className="flex flex-col relative z-0"
                   >
-                    <Timeline
+                    <RoughCutTimeline
                       project={project}
                       activeVideoId={activeVideoId}
                       currentTime={currentTime}

@@ -6,7 +6,7 @@ import type { ProjectDetail, RoughCutResponse, CutStatus } from '@renderer/types
 import { ParagraphView } from './ParagraphView'
 import { SegmentView } from './SegmentView'
 
-type EditingPanelProps = {
+type RoughCutPanelProps = {
   project: ProjectDetail
   activeVideoId: string | null
   onSeek: (time: number) => void
@@ -16,7 +16,7 @@ type EditingPanelProps = {
 
 type ViewMode = 'paragraph' | 'segment'
 
-export function EditingPanel({ project, activeVideoId, onSeek, onProjectUpdated, projectVersion }: EditingPanelProps) {
+export function RoughCutPanel({ project, activeVideoId, onSeek, onProjectUpdated, projectVersion }: RoughCutPanelProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('paragraph')
   const [roughCutReq, setRoughCutReq] = useState<RoughCutResponse | null>(null)
   const [loading, setLoading] = useState(false)

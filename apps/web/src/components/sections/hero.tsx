@@ -1,12 +1,12 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import { ArrowRight, Download, Laptop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { HeroTimeline } from "@/components/sections/hero-timeline";
 
-const fadeUp = {
+const fadeUp: Variants = {
   hidden: { opacity: 0, y: 18 },
   show: (i: number = 0) => ({
     opacity: 1,
@@ -17,13 +17,19 @@ const fadeUp = {
 
 export function Hero() {
   return (
-    <section id="top" className="relative overflow-hidden pt-16 pb-20 sm:pt-24 sm:pb-28">
+    <section
+      id="top"
+      className="relative overflow-hidden pt-16 pb-20 sm:pt-24 sm:pb-28"
+    >
       {/* Ambient glow */}
       <div
         aria-hidden
         className="pointer-events-none absolute top-[-10%] left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-signal/10 blur-[140px]"
       />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grain" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-grain"
+      />
 
       <Container className="relative">
         <div className="flex flex-col items-center text-center">
@@ -59,9 +65,9 @@ export function Hero() {
             custom={2}
             className="mt-6 max-w-xl text-base text-muted-foreground sm:text-lg"
           >
-            Zensho transcribes your footage, cuts the dead air and false
-            starts with AI, and hands the decisions back to you as text you
-            can edit — then exports a real timeline your NLE already speaks.
+            Zensho transcribes your footage, cuts the dead air and false starts
+            with AI, and hands the decisions back to you as text you can edit —
+            then exports a real timeline your NLE already speaks.
           </motion.p>
 
           <motion.div
@@ -101,7 +107,8 @@ export function Hero() {
             custom={4}
             className="mt-4 font-mono text-[0.7rem] text-muted-foreground"
           >
-            Free while in beta · Bring your own API keys · No account required to edit
+            Free while in beta · Bring your own API keys · No account required
+            to edit
           </motion.p>
         </div>
 

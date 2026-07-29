@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import { AudioLines, FileEdit, FileOutput } from "lucide-react";
 import { Container, Eyebrow } from "@/components/ui/container";
 
@@ -28,7 +28,7 @@ const steps = [
   },
 ];
 
-const cardVariants = {
+const cardVariants: Variants = {
   hidden: { opacity: 0, y: 24 },
   show: (i: number) => ({
     opacity: 1,
@@ -48,8 +48,8 @@ export function Workflow() {
           </h2>
           <p className="mt-4 text-muted-foreground">
             Zensho splits editing into what a machine is good at and what a
-            person is good at — transcription and pattern-matching go to the
-            AI, taste stays with you.
+            person is good at — transcription and pattern-matching go to the AI,
+            taste stays with you.
           </p>
         </div>
 

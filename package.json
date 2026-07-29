@@ -7,7 +7,12 @@
     "desktop": "pnpm --filter @demo/desktop dev",
     "build:desktop": "pnpm --filter @demo/desktop build",
     "build:desktop:mac": "pnpm --filter @demo/desktop build:mac",
-    "build:desktop:win": "pnpm --filter @demo/desktop build:win"
+    "build:desktop:win": "pnpm --filter @demo/desktop build:win",
+    "web": "pnpm --filter @web dev",
+    "build:web": "pnpm --filter @web build",
+    "lint": "pnpm --filter @demo/desktop lint && pnpm --filter @web lint",
+    "format": "pnpm --filter @demo/desktop format && pnpm --filter @web format",
+    "typecheck": "pnpm --filter @demo/desktop typecheck"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

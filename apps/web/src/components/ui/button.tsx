@@ -39,6 +39,7 @@ const buttonVariants = cva(
     },
   },
 );
+
 function Button({
   className,
   variant = "default",
@@ -51,6 +52,10 @@ function Button({
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       render={render}
+      // Base UI defaults to assuming a native <button> for accessibility
+      // (keyboard/space/enter handling, form semantics). When we swap the
+      // rendered element via `render` (e.g. an <a>), that assumption no
+      // longer holds, so opt out whenever a custom render element is given.
       nativeButton={render ? false : true}
       {...props}
     />

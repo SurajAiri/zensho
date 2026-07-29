@@ -73,7 +73,7 @@ If you wish to spin up Zensho locally from source:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-org/zensho.git
+git clone https://github.com/surajairi/zensho
 cd zensho
 
 # 2. Install workspace dependencies

@@ -51,49 +51,58 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Zensho runs one theme: a near-black cutting room. The signal color
-   (film-leader amber) marks anything the AI has touched; the rec-green
-   dot marks anything that never leaves the machine. */
+/* Zensho runs one theme: the same blue-gray cutting-room palette as the
+   desktop app. The signal color (warning amber) marks anything the AI
+   has touched; the rec-green dot marks anything that never leaves the
+   machine — both pulled straight from the app's semantic accent colors. */
 :root {
-  --background: oklch(0.1 0.002 264);
-  --foreground: oklch(0.96 0.006 90);
-  --card: oklch(0.135 0.004 264);
-  --card-foreground: oklch(0.96 0.006 90);
-  --popover: oklch(0.14 0.004 264);
-  --popover-foreground: oklch(0.96 0.006 90);
-  --primary: oklch(0.96 0.006 90);
-  --primary-foreground: oklch(0.1 0.002 264);
-  --secondary: oklch(0.19 0.004 264);
-  --secondary-foreground: oklch(0.96 0.006 90);
-  --muted: oklch(0.18 0.004 264);
-  --muted-foreground: oklch(0.63 0.012 264);
-  --accent: oklch(0.21 0.004 264);
-  --accent-foreground: oklch(0.96 0.006 90);
-  --destructive: oklch(0.63 0.22 27);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.7 0.15 47);
-  --chart-1: oklch(0.7 0.18 47);
-  --chart-2: oklch(0.6 0.14 47);
-  --chart-3: oklch(0.5 0.1 47);
-  --chart-4: oklch(0.4 0.07 47);
-  --chart-5: oklch(0.3 0.04 47);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.12 0.003 264);
-  --sidebar-foreground: oklch(0.96 0.006 90);
-  --sidebar-primary: oklch(0.7 0.18 47);
-  --sidebar-primary-foreground: oklch(0.1 0.002 264);
-  --sidebar-accent: oklch(0.19 0.004 264);
-  --sidebar-accent-foreground: oklch(0.96 0.006 90);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.7 0.15 47);
+  /* Brand palette (shared with apps/desktop) */
+  --color-brand-darkest: #0d1f23;
+  --color-brand-darker: #132e35;
+  --color-brand-dark: #2d4a53;
+  --color-brand-medium: #69818d;
+  --color-brand-light: #afb3b7;
+  --color-brand-medium-dark: #5a636a;
 
-  /* Signature accents */
-  --signal: oklch(0.72 0.19 47);
-  /* film-leader amber */
-  --signal-foreground: oklch(0.1 0.002 264);
-  --rec: oklch(0.72 0.16 152);
-  /* local/private indicator green */
+  --background: var(--color-brand-darkest);
+  --foreground: var(--color-brand-light);
+  --card: var(--color-brand-darker);
+  --card-foreground: var(--color-brand-light);
+  --popover: var(--color-brand-dark);
+  --popover-foreground: var(--color-brand-light);
+  --primary: var(--color-brand-light);
+  --primary-foreground: var(--color-brand-darkest);
+  --secondary: var(--color-brand-dark);
+  --secondary-foreground: var(--color-brand-light);
+  --muted: var(--color-brand-dark);
+  --muted-foreground: #90a0a8;
+  --accent: var(--color-brand-dark);
+  --accent-foreground: var(--color-brand-light);
+  --destructive: #d46d6d;
+  --border: rgb(105 129 141 / 25%);
+  --input: rgb(105 129 141 / 35%);
+  --ring: #7ba8cb;
+  --chart-1: #7ba8cb;
+  --chart-2: #6796bb;
+  --chart-3: #52829f;
+  --chart-4: #3e6478;
+  --chart-5: var(--color-brand-dark);
+  --radius: 0.5rem;
+  --sidebar: var(--color-brand-darker);
+  --sidebar-foreground: var(--color-brand-light);
+  --sidebar-primary: #e0b65a;
+  --sidebar-primary-foreground: var(--color-brand-darkest);
+  --sidebar-accent: var(--color-brand-dark);
+  --sidebar-accent-foreground: var(--color-brand-light);
+  --sidebar-border: rgb(105 129 141 / 25%);
+  --sidebar-ring: #7ba8cb;
+
+  /* Signature accents — same hues as the app's semantic colors */
+  --signal: #e0b65a;
+  /* warning amber, matches --color-warning in the desktop app */
+  --signal-foreground: var(--color-brand-darkest);
+  --rec: #4bc08a;
+  /* success green, matches --color-success in the desktop app */
 }
 
 @layer base {
